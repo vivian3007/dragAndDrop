@@ -5,10 +5,7 @@ import {
     Divider,
     Drawer,
     IconButton,
-    List,
-    ListItemButton,
     ListItemIcon,
-    ListItemText,
     Menu,
     MenuItem,
     Skeleton,
@@ -18,17 +15,36 @@ import {
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import MenuIcon from '@mui/icons-material/Menu';
-import { Logout, Person, Settings } from '@mui/icons-material';
+import {
+    Check,
+    Close,
+    Favorite,
+    FavoriteBorder,
+    Home,
+    HomeOutlined,
+    Logout,
+    Palette,
+    PaletteOutlined,
+    People,
+    PeopleOutline,
+    Person,
+    Settings,
+} from '@mui/icons-material';
 import LanguageSelect from "./i18n/LanguageSelect";
-import { useT } from "./i18n/LanguageProvider";
+import { nativeLanguageName } from "./i18n/languageName";
+import Flag from "./i18n/Flag";
+import { AVAILABLE_LOCALES, useLanguage, useT } from "./i18n/LanguageProvider";
 import { logOut, useAuth } from "./auth/AuthProvider";
 import { profilePath } from "./UserLink.tsx";
+import stitchifyLogo from "./assets/stitchify-logo.png";
 
+// Iconen gelijk aan de tabbalk van de app (native/BottomTabBar).
 const navLinks = [
-    { to: "/home", labelId: "nav.home" },
-    { to: "/myPatterns", labelId: "nav.myPatterns" },
-    { to: "/favorites", labelId: "nav.favorites" },
-    { to: "/following", labelId: "nav.following" },
+    // Home staat alleen in het uitklapmenu: op een breed scherm brengt het logo je naar home.
+    { to: "/home", labelId: "nav.home", menuOnly: true, icon: <HomeOutlined />, activeIcon: <Home /> },
+    { to: "/myPatterns", labelId: "nav.myPatterns", icon: <PaletteOutlined />, activeIcon: <Palette /> },
+    { to: "/favorites", labelId: "nav.favorites", icon: <FavoriteBorder />, activeIcon: <Favorite /> },
+    { to: "/following", labelId: "nav.following", icon: <PeopleOutline />, activeIcon: <People /> },
 ];
 
 function TopNavBar() {
@@ -39,6 +55,7 @@ function TopNavBar() {
     const isCompact = useMediaQuery(theme.breakpoints.down('md'));
     const [drawerOpen, setDrawerOpen] = useState(false);
     const t = useT();
+    const { locale, setLocale } = useLanguage();
     const { user, username, loading: authLoading } = useAuth();
     const navigate = useNavigate();
     const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -79,16 +96,23 @@ function TopNavBar() {
                     <MenuIcon />
                 </IconButton>
             )}
-            <Link to="/home" className="navbar-brand">Stitchify</Link>
+            <Link to="/home" className="navbar-brand">
+                <img src={stitchifyLogo} alt="Stitchify" className="navbar-logo" />
+            </Link>
             {!isCompact && (
                 <nav style={{ display: "flex", gap: 4 }}>
-                    {navLinks.map((link) => (
+                    {navLinks.filter((link) => !link.menuOnly).map((link) => (
                         <NavLink
                             key={link.to}
                             to={link.to}
                             className={({ isActive }) => `navbar-button ${isActive ? 'active' : ''}`}
                         >
-                            {t(link.labelId)}
+                            {({ isActive }) => (
+                                <>
+                                    {isActive ? link.activeIcon : link.icon}
+                                    {t(link.labelId)}
+                                </>
+                            )}
                         </NavLink>
                     ))}
                 </nav>
@@ -168,24 +192,60 @@ function TopNavBar() {
                 </MenuItem>
             </Menu>
 
+            {/* Uitklapmenu op smalle schermen: schuift van links in, met dezelfde iconen als
+                de tabbalk van de app en onderaan de taalkeuze als lijstje met vlaggen. */}
             <Drawer
-                anchor="top"
+                anchor="left"
                 open={drawerOpen}
                 onClose={() => setDrawerOpen(false)}
-                PaperProps={{ sx: { backgroundColor: 'var(--color-bg-card)', width: '100%' } }}
+                PaperProps={{ className: 'nav-drawer' }}
             >
-                <Box role="presentation" onClick={() => setDrawerOpen(false)}>
-                    <List>
-                        {navLinks.map((link) => (
-                            <ListItemButton key={link.to} component={NavLink} to={link.to} sx={{ color: 'var(--color-text)', py: 1.5 }}>
-                                <ListItemText primary={t(link.labelId)} primaryTypographyProps={{ fontWeight: 600 }} />
-                            </ListItemButton>
+                <div className="nav-drawer-header">
+                    <Link to="/home" onClick={() => setDrawerOpen(false)} className="nav-drawer-brand">
+                        <img src={stitchifyLogo} alt="Stitchify" className="nav-drawer-logo" />
+                    </Link>
+                    <IconButton onClick={() => setDrawerOpen(false)} aria-label={t('nav.closeMenu')} sx={{ color: 'var(--color-text)' }}>
+                        <Close />
+                    </IconButton>
+                </div>
+
+                <nav className="nav-drawer-links">
+                    {navLinks.map((link) => {
+                        const active = location.pathname === link.to;
+                        return (
+                            <NavLink
+                                key={link.to}
+                                to={link.to}
+                                onClick={() => setDrawerOpen(false)}
+                                className={`nav-drawer-link ${active ? 'active' : ''}`}
+                            >
+                                {active ? link.activeIcon : link.icon}
+                                {t(link.labelId)}
+                            </NavLink>
+                        );
+                    })}
+                </nav>
+
+                <div className="nav-drawer-footer">
+                    <span className="nav-drawer-section-label">{t('language.label')}</span>
+                    <div role="radiogroup" aria-label={t('language.label')} className="nav-drawer-languages">
+                        {AVAILABLE_LOCALES.map((code) => (
+                            <button
+                                key={code}
+                                type="button"
+                                role="radio"
+                                aria-checked={code === locale}
+                                lang={code}
+                                onClick={() => setLocale(code)}
+                                className={`nav-drawer-language ${code === locale ? 'active' : ''}`}
+                            >
+                                <Flag locale={code} width={24} />
+                                <span>{nativeLanguageName(code)}</span>
+                                {code === locale && <Check fontSize="small" className="nav-drawer-language-check" />}
+                            </button>
                         ))}
-                    </List>
-                </Box>
-                <Box sx={{ px: 2, pb: 2 }}>
-                    <LanguageSelect variant="dark" />
-                </Box>
+                    </div>
+                </div>
             </Drawer>
         </header>
     );

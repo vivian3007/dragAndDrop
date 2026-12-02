@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Box, Button, Card, CircularProgress, DialogContent, IconButton, TextField, Typography } from '@mui/material';
-import { CameraAlt, Delete, PhotoCameraOutlined } from '@mui/icons-material';
+import { CameraAlt, Delete, PhotoCameraOutlined, SendOutlined } from '@mui/icons-material';
 import EmptyState from './EmptyState.tsx';
 import { collection, deleteDoc, doc, getDocs, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
@@ -283,6 +283,7 @@ const Makes = ({
                             variant="contained"
                             fullWidth
                             disabled={saving}
+                            startIcon={saving ? undefined : <SendOutlined />}
                             sx={{ mt: 2, paddingY: 2 }}
                         >
                             {saving ? <CircularProgress size={24} /> : t('makes.save')}

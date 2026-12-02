@@ -1,5 +1,6 @@
 import React from 'react';
-import { Autocomplete, Box, Chip, MenuItem, TextField } from '@mui/material';
+import { Autocomplete, Box, Chip, IconButton, InputAdornment, MenuItem, TextField, useMediaQuery, useTheme } from '@mui/material';
+import { Close, LocalOfferOutlined, Search, SwapVert } from '@mui/icons-material';
 import { SortOption } from './filterAmigurumis';
 import { useT } from './i18n/LanguageProvider';
 
@@ -10,6 +11,13 @@ const sortLabelIds: Record<SortOption, string> = {
     favorite: 'filters.sort.favorite',
     name: 'filters.sort.name',
 };
+
+// Klein icoon vooraan in een filterveld (vergrootglas, label, sorteerpijlen).
+const fieldIcon = (icon: React.ReactElement) => (
+    <InputAdornment position="start" sx={{ color: 'var(--color-secondary)', mr: 0.5, '& .MuiSvgIcon-root': { fontSize: '1.15rem' } }}>
+        {icon}
+    </InputAdornment>
+);
 
 const PatternFilters = ({
     searchTerm,
@@ -38,6 +46,8 @@ const PatternFilters = ({
 }) => {
     const hasActions = Boolean(actions);
     const t = useT();
+    const theme = useTheme();
+    const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
 
     // Rand, hoek en focuskleur komen uit het thema (theme.ts); alle velden even hoog.
     const fieldSx = {
@@ -89,6 +99,16 @@ const PatternFilters = ({
                 value={searchTerm}
                 onChange={(e) => onSearchChange(e.target.value)}
                 size="small"
+                InputProps={{
+                    startAdornment: fieldIcon(<Search />),
+                    endAdornment: searchTerm ? (
+                        <InputAdornment position="end">
+                            <IconButton size="small" edge="end" onClick={() => onSearchChange('')} aria-label={t('filters.clearSearch')}>
+                                <Close fontSize="small" />
+                            </IconButton>
+                        </InputAdornment>
+                    ) : undefined,
+                }}
                 sx={{
                     ...fieldSx,
                     gridArea: 'search',
@@ -102,12 +122,17 @@ const PatternFilters = ({
                 options={availableTags}
                 value={selectedTags}
                 onChange={(_, value) => onTagsChange(value)}
+                // Niet in gebruik: alles op één regel, met de eerste tag(s) en "+N" voor de rest,
+                // zodat het veld even hoog blijft als de velden ernaast. Klik je erin, dan zie je
+                // alle tags en mag het veld meegroeien om te typen.
+                limitTags={isPhone ? 1 : 2}
                 sx={{
                     ...fieldSx,
                     gridArea: 'tags',
                     minWidth: 0,
                     width: '100%',
-                }}
+                    '& .MuiAutocomplete-inputRoot:not(.Mui-focused)': { flexWrap: 'nowrap', overflow: 'hidden' },
+                    '& .MuiAutocomplete-inputRoot:not(.Mui-focused) .MuiAutocomplete-input': { minWidth: 0 },                }}
                 renderTags={(value, getTagProps) =>
                     value.map((tag, index) => (
                         <Chip
@@ -119,7 +144,17 @@ const PatternFilters = ({
                         />
                     ))
                 }
-                renderInput={(params) => <TextField {...params} label={t('filters.tags')} />}
+                renderInput={(params) => (
+                    <TextField
+                        {...params}
+                        label={t('filters.tags')}
+                        InputProps={{
+                            ...params.InputProps,
+                            // Het icoon vóór de gekozen tags, die Autocomplete zelf als startAdornment toont.
+                            startAdornment: <>{fieldIcon(<LocalOfferOutlined />)}{params.InputProps.startAdornment}</>,
+                        }}
+                    />
+                )}
                 noOptionsText={t('filters.noTags')}
             />
             <TextField
@@ -128,6 +163,7 @@ const PatternFilters = ({
                 value={sortBy}
                 onChange={(e) => onSortChange(e.target.value as SortOption)}
                 size="small"
+                InputProps={{ startAdornment: fieldIcon(<SwapVert />) }}
                 sx={{ ...fieldSx, gridArea: 'sort', minWidth: 0, width: '100%' }}
             >
                 {(sortOptions ?? (Object.keys(sortLabelIds) as SortOption[])).map((value) => (

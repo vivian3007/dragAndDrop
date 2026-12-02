@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactElement } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { Alert, Box, Button, CircularProgress, IconButton, InputAdornment, Tab, Tabs, TextField, Typography } from '@mui/material';
-import { Visibility, VisibilityOff } from '@mui/icons-material';
+import { LockOutlined, MailOutline, Visibility, VisibilityOff } from '@mui/icons-material';
 import {
     createUserWithEmailAndPassword,
     sendEmailVerification,
@@ -15,6 +15,7 @@ import { claimUsername, isUsernameAvailable, USERNAME_MAX, USERNAME_MIN, usernam
 import UsernameField, { UsernameStatus } from './users/UsernameField';
 import { useT } from './i18n/LanguageProvider';
 import LanguageSelect from './i18n/LanguageSelect';
+import stitchifyLogo from './assets/stitchify-logo.png';
 
 type Mode = 'login' | 'register' | 'reset';
 
@@ -115,6 +116,13 @@ const Login = () => {
         }
     };
 
+    // Klein icoon vooraan in een invoerveld (envelop bij e-mail, slotje bij wachtwoord).
+    const fieldIcon = (icon: ReactElement) => (
+        <InputAdornment position="start" sx={{ color: 'var(--color-secondary)', '& .MuiSvgIcon-root': { fontSize: '1.25rem' } }}>
+            {icon}
+        </InputAdornment>
+    );
+
     const passwordAdornment = (
         <InputAdornment position="end">
             <IconButton
@@ -135,7 +143,9 @@ const Login = () => {
                 <div className="auth-card-top">
                     <LanguageSelect variant="dark" />
                 </div>
-                <h1 className="auth-brand">Stitchify</h1>
+                <h1 className="auth-brand">
+                    <img src={stitchifyLogo} alt="Stitchify" className="auth-logo" />
+                </h1>
                 <p className="auth-tagline">{t('login.tagline')}</p>
 
                 {mode === 'reset' ? (
@@ -164,6 +174,7 @@ const Login = () => {
                         autoFocus={mode !== 'register'}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
+                        InputProps={{ startAdornment: fieldIcon(<MailOutline />) }}
                     />
                     {mode !== 'reset' && (
                         <TextField
@@ -176,7 +187,7 @@ const Login = () => {
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             helperText={mode === 'register' ? t('login.passwordHint', { min: MIN_PASSWORD_LENGTH }) : undefined}
-                            InputProps={{ endAdornment: passwordAdornment }}
+                            InputProps={{ startAdornment: fieldIcon(<LockOutlined />), endAdornment: passwordAdornment }}
                         />
                     )}
                     {mode === 'register' && (
@@ -190,6 +201,7 @@ const Login = () => {
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             error={confirmPassword.length > 0 && confirmPassword !== password}
+                            InputProps={{ startAdornment: fieldIcon(<LockOutlined />) }}
                         />
                     )}
 

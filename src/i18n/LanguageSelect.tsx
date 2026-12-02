@@ -1,17 +1,10 @@
 import { useMemo } from "react";
 import { MenuItem, Select } from "@mui/material";
 import { AVAILABLE_LOCALES, useLanguage, useT } from "./LanguageProvider";
+import Flag from "./Flag";
+import { nativeLanguageName } from "./languageName";
 
-// Toont elke taal in haar eigen taal ("Nederlands", "Deutsch", "Français"), zodat iemand
-// die de huidige taal niet leest zijn eigen taal toch terugvindt.
-function nativeLanguageName(locale: string) {
-    try {
-        const name = new Intl.DisplayNames([locale], { type: "language" }).of(locale) ?? locale;
-        return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
-    } catch {
-        return locale;
-    }
-}
+const optionStyle = { display: "flex", alignItems: "center", gap: 10 } as const;
 
 const LanguageSelect = ({ variant = "light" }: { variant?: "light" | "dark" }) => {
     const { locale, setLocale } = useLanguage();
@@ -30,6 +23,12 @@ const LanguageSelect = ({ variant = "light" }: { variant?: "light" | "dark" }) =
             value={locale}
             onChange={(event) => setLocale(event.target.value)}
             inputProps={{ "aria-label": t("language.label") }}
+            renderValue={(code) => (
+                <span style={optionStyle}>
+                    <Flag locale={code} />
+                    {nativeLanguageName(code)}
+                </span>
+            )}
             sx={{
                 color,
                 minWidth: 130,
@@ -52,7 +51,8 @@ const LanguageSelect = ({ variant = "light" }: { variant?: "light" | "dark" }) =
             }}
         >
             {options.map((option) => (
-                <MenuItem key={option.code} value={option.code} lang={option.code}>
+                <MenuItem key={option.code} value={option.code} lang={option.code} sx={optionStyle}>
+                    <Flag locale={option.code} />
                     {option.label}
                 </MenuItem>
             ))}

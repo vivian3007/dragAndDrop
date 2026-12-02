@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import LanguageSelect from './i18n/LanguageSelect';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Button, Chip, CircularProgress, DialogContent, IconButton, InputAdornment, TextField, Typography } from '@mui/material';
-import { ArrowBack, CheckCircle, ErrorOutline, LockReset, Logout, Visibility, VisibilityOff } from '@mui/icons-material';
+import { ArrowBack, CheckCircle, ErrorOutline, LockOutlined, LockReset, Logout, PersonOutline, SaveOutlined, Visibility, VisibilityOff } from '@mui/icons-material';
 import { EmailAuthProvider, reauthenticateWithCredential, sendEmailVerification, updatePassword } from 'firebase/auth';
 import { toast } from 'react-toastify';
 import { logOut, useAuth } from './auth/AuthProvider';
@@ -178,7 +178,7 @@ const Account = () => {
             </header>
 
             <section className="account-section">
-                <h2>{t('account.profile')}</h2>
+                <h2><PersonOutline aria-hidden="true" />{t('account.profile')}</h2>
                 <p className="account-note">{t('account.usernameNote')}</p>
                 <form onSubmit={handleSaveUsername} className="account-form">
                     <UsernameField
@@ -191,6 +191,7 @@ const Account = () => {
                         type="submit"
                         variant="contained"
                         disabled={!usernameChanged || savingUsername || usernameStatus === 'taken' || usernameStatus === 'invalid'}
+                        startIcon={savingUsername ? undefined : <SaveOutlined />}
                         sx={{ alignSelf: 'flex-start', mt: '16px' }}
                     >
                         {savingUsername ? <CircularProgress size={20} sx={{ color: 'var(--color-bg)' }} /> : t('account.save')}
@@ -217,7 +218,7 @@ const Account = () => {
             </section>
 
             <section className="account-section">
-                <h2>{t('account.password')}</h2>
+                <h2><LockOutlined aria-hidden="true" />{t('account.password')}</h2>
                 <p className="account-note">{t('account.passwordNote')}</p>
                 <Button
                     variant="outlined"

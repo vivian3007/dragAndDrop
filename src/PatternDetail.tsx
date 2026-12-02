@@ -28,8 +28,8 @@ import {
     FavoriteBorder,
     MoreHoriz,
     NotesOutlined,
-    ViewInAr,
     ViewInArOutlined,
+    VisibilityOutlined,
 } from '@mui/icons-material';
 import { collection, deleteDoc, doc, getCountFromServer, getDoc, getDocs, onSnapshot, query, where, limit } from 'firebase/firestore';
 import { db } from '../firebase-config.js';
@@ -316,7 +316,6 @@ const PatternDetail = ({
                             <Button
                                 variant="contained"
                                 color="primary"
-                                startIcon={<ViewInAr />}
                                 disabled={!shapes}
                                 onClick={handlePatternClick}
                                 sx={{ flexDirection: 'row', px: 2.5 }}
@@ -503,7 +502,7 @@ const PatternDetail = ({
                                 {copies.map((copy) => (
                                     <div key={copy.id} className="detail-origin-row">
                                         <span>{sourceLine({ id: copy.id, name: copy.name, user_id: copy.user_id })}</span>
-                                        <Button size="small" variant="outlined" onClick={() => openDesign(copy)} sx={outlinedButtonSx}>
+                                        <Button size="small" variant="outlined" onClick={() => openDesign(copy)} startIcon={<VisibilityOutlined />} sx={outlinedButtonSx}>
                                             {t('detail.viewCopy')}
                                         </Button>
                                     </div>

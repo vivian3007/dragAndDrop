@@ -1,19 +1,19 @@
-import { useMemo, useState } from 'react';
-import { Button, Typography } from '@mui/material';
-import { Add, ViewInArOutlined } from '@mui/icons-material';
+import { Typography } from '@mui/material';
+import { PaletteOutlined } from '@mui/icons-material';
 import { collection, query, where } from 'firebase/firestore';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import { db } from '../firebase-config.js';
 import { useAuth } from './auth/AuthProvider';
-import NewPattern from './NewPattern.tsx';
+import NewPatternButton from './NewPatternButton.tsx';
 import PatternBrowser from './PatternBrowser.tsx';
 import { useT } from './i18n/LanguageProvider';
+
+const newPatternAction = <NewPatternButton />;
 
 // Je eigen ontwerpen, met de knop om een nieuw patroon te beginnen.
 const MyPatterns = () => {
     const loggedInUser = useAuth().user?.uid;
     const t = useT();
-    const [isNewPatternOpen, setIsNewPatternOpen] = useState(false);
 
     const [snapshot, loading, error] = useCollection(
         loggedInUser ? query(collection(db, 'amigurumi'), where('user_id', '==', loggedInUser)) : null
@@ -22,39 +22,20 @@ const MyPatterns = () => {
         ? (snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as Amigurumi[])
         : [];
 
-    const filterActions = useMemo(() => (
-        <Button
-            type="button"
-            variant="contained"
-            color="primary"
-            startIcon={<Add />}
-            sx={{ paddingY: 1 }}
-            onClick={() => setIsNewPatternOpen(true)}
-        >
-            {t('patterns.new')}
-        </Button>
-    ), [t]);
-
     if (!loggedInUser) {
         return <Typography>{t('patterns.loginRequired')}</Typography>;
     }
 
     return (
-        <>
-            <PatternBrowser
-                amigurumis={amigurumis}
-                loading={loading}
-                error={error}
-                actions={filterActions}
-                emptyMessage={t('patterns.empty')}
-                emptyIcon={<ViewInArOutlined />}
-                showOwner={false}
-            />
-            <NewPattern
-                open={isNewPatternOpen}
-                onClose={() => setIsNewPatternOpen(false)}
-            />
-        </>
+        <PatternBrowser
+            amigurumis={amigurumis}
+            loading={loading}
+            error={error}
+            actions={newPatternAction}
+            emptyMessage={t('patterns.empty')}
+            emptyIcon={<PaletteOutlined />}
+            showOwner={false}
+        />
     );
 };
 

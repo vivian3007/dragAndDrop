@@ -29,12 +29,14 @@ const actionIconButtonSx = {
 const tagChipSx = {
     backgroundColor: 'var(--color-accent-soft)',
     color: 'var(--color-text)',
+    '&.MuiChip-clickable:hover': { backgroundColor: 'var(--color-accent-soft-hover)' },
 };
 
 type AmigurumiCardMediaProps = {
     id: string;
     name: string;
     tags: string[];
+    onTagClick?: (tag: string) => void;
     imageUrl?: string | null;
     // Van wie (chip op de foto): "Jouw ontwerp" (isMine) of de maker; null = niet tonen (bv. op Mijn
     // patronen en op een profiel, waar het altijd dezelfde persoon is).
@@ -46,12 +48,13 @@ const areMediaPropsEqual = (prev: AmigurumiCardMediaProps, next: AmigurumiCardMe
     prev.id === next.id &&
     prev.name === next.name &&
     prev.tags === next.tags &&
+    prev.onTagClick === next.onTagClick &&
     prev.imageUrl === next.imageUrl &&
     prev.ownerId === next.ownerId &&
     prev.isMine === next.isMine;
 
 // Does not depend on `favorite`, so it stays out of the re-render caused by toggling the heart.
-const AmigurumiCardMedia = React.memo(({ id, name, tags, imageUrl, ownerId, isMine }: AmigurumiCardMediaProps) => (
+const AmigurumiCardMedia = React.memo(({ id, name, tags, onTagClick, imageUrl, ownerId, isMine }: AmigurumiCardMediaProps) => (
     <>
         {/* Van wie het ontwerp is staat als chip linksboven over de foto. */}
         <div className="card-media">
@@ -70,6 +73,11 @@ const AmigurumiCardMedia = React.memo(({ id, name, tags, imageUrl, ownerId, isMi
                     label={tag}
                     size="small"
                     sx={tagChipSx}
+                    // Klikken filtert de lijst op deze tag (en opent de kaart niet).
+                    onClick={onTagClick ? (e) => {
+                        e.stopPropagation();
+                        onTagClick(tag);
+                    } : undefined}
                 />
             ))}
         </Box>
@@ -205,11 +213,14 @@ const AmigurumiCard = ({
     amigurumi,
     onPatternClick,
     onCardClick,
+    onTagClick,
     showOwner = true,
 }: {
     amigurumi: Amigurumi;
     onPatternClick: (amigurumi: Amigurumi) => void;
     onCardClick?: (amigurumi: Amigurumi) => void;
+    // Klik op een tag: filter de lijst op die tag. Zonder deze prop zijn tags niet klikbaar.
+    onTagClick?: (tag: string) => void;
     // Van wie het ontwerp is onder de titel tonen; uit op Mijn patronen en op een profiel.
     showOwner?: boolean;
 }) => {
@@ -236,6 +247,7 @@ const AmigurumiCard = ({
                 id={amigurumi.id}
                 name={amigurumi.name}
                 tags={stableTags}
+                onTagClick={onTagClick}
                 imageUrl={amigurumi.imageUrl}
                 ownerId={showOwner ? amigurumi.user_id ?? '' : null}
                 isMine={isMine}
@@ -263,6 +275,7 @@ const arePropsEqual = (prev: AmigurumiCardProps, next: AmigurumiCardProps) =>
     (prev.amigurumi.tags ?? []).length === (next.amigurumi.tags ?? []).length &&
     (prev.amigurumi.tags ?? []).every((tag, i) => tag === next.amigurumi.tags[i]) &&
     prev.onPatternClick === next.onPatternClick &&
-    prev.onCardClick === next.onCardClick;
+    prev.onCardClick === next.onCardClick &&
+    prev.onTagClick === next.onTagClick;
 
 export default React.memo(AmigurumiCard, arePropsEqual);

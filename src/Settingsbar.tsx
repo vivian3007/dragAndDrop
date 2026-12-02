@@ -1,6 +1,6 @@
 import { memo, useImperativeHandle, useRef, useState } from "react";
 import { Button, IconButton, Tab, Tabs } from "@mui/material";
-import { Close, HelpOutline } from "@mui/icons-material";
+import { Close, HelpOutline, SaveOutlined } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import YarnSettings, { YarnSettingsHandle } from "./YarnSettings.tsx";
 import ShapeSettings from "./ShapeSettings.tsx"
@@ -137,6 +137,7 @@ function Settingsbar({
                             size="small"
                             variant="outlined"
                             color="primary"
+                            startIcon={<SaveOutlined />}
                             className={yarnDirty ? "save-btn-dirty" : ""}
                             onClick={() => yarnSettingsRef.current?.save()}
                         >
@@ -154,6 +155,7 @@ function Settingsbar({
                             type="button"
                             variant={yarnDirty ? "contained" : "outlined"}
                             color="primary"
+                            startIcon={<SaveOutlined />}
                             className={yarnDirty ? "save-btn-dirty" : ""}
                             sx={{width: 1}}
                             onClick={() => yarnSettingsRef.current?.save()}
@@ -184,6 +186,7 @@ function Settingsbar({
                         <Button
                             variant="contained"
                             color="primary"
+                            startIcon={<SaveOutlined />}
                             sx={{width: 1}}
                             onClick={handleSaveAndLeave}
                         >

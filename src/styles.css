@@ -113,17 +113,22 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .navbar-brand {
+    display: flex;
+    align-items: center;
     margin-right: 20px;
-    font-family: var(--font-heading);
-    font-size: var(--fs-xl);
-    font-weight: 700;
-    color: var(--color-primary);
     text-decoration: none;
+}
+
+.navbar-logo {
+    display: block;
+    height: 40px;
+    width: auto;
 }
 
 .navbar-button {
     display: inline-flex;
     align-items: center;
+    gap: 8px;
     height: 40px;
     padding: 0 14px;
     border-radius: var(--radius-md);
@@ -135,6 +140,15 @@ h1, h2, h3, h4, h5, h6 {
     white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.navbar-button .MuiSvgIcon-root {
+    font-size: 1.25rem;
+    color: var(--color-secondary);
+}
+
+.navbar-button.active .MuiSvgIcon-root {
+    color: var(--color-primary);
 }
 
 .navbar-button:hover {
@@ -176,10 +190,132 @@ h1, h2, h3, h4, h5, h6 {
         padding: 0 8px 0 4px;
     }
 
+    /* Met de hamburger links en de avatar rechts staat het logo precies in het midden. */
     .navbar-brand {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
         margin-right: 0;
-        font-size: var(--fs-lg);
     }
+
+    .navbar-logo {
+        height: 36px;
+    }
+}
+
+/* ===== Uitklapmenu op smalle schermen (TopNavBar.tsx) ===== */
+
+.MuiDrawer-paper.nav-drawer {
+    display: flex;
+    flex-direction: column;
+    width: min(300px, 85vw);
+    padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+    background-color: var(--color-bg-card);
+    border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+}
+
+.nav-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 16px 8px;
+}
+
+.nav-drawer-brand {
+    display: flex;
+}
+
+.nav-drawer-logo {
+    display: block;
+    height: 48px;
+    width: auto;
+}
+
+.nav-drawer-links {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.nav-drawer-link {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: var(--radius-md);
+    color: var(--color-text);
+    font-family: var(--font-heading);
+    font-size: var(--fs-md);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.nav-drawer-link .MuiSvgIcon-root {
+    color: var(--color-secondary);
+}
+
+.nav-drawer-link:hover {
+    background-color: var(--color-accent-soft);
+}
+
+.nav-drawer-link.active {
+    background-color: var(--color-accent-soft);
+    color: var(--color-primary);
+}
+
+.nav-drawer-link.active .MuiSvgIcon-root {
+    color: var(--color-primary);
+}
+
+.nav-drawer-footer {
+    margin-top: auto;
+    padding: 16px 4px 0;
+    border-top: 1px solid var(--color-accent-soft-hover);
+}
+
+.nav-drawer-section-label {
+    display: block;
+    padding: 0 12px 8px;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--color-secondary);
+}
+
+.nav-drawer-languages {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.nav-drawer-language {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: none;
+    border-radius: var(--radius-md);
+    background: none;
+    font: inherit;
+    font-size: var(--fs-md);
+    color: var(--color-text);
+    text-align: left;
+    cursor: pointer;
+}
+
+.nav-drawer-language:hover {
+    background-color: var(--color-accent-soft);
+}
+
+.nav-drawer-language.active {
+    font-weight: 600;
+    color: var(--color-primary);
+}
+
+.nav-drawer-language-check {
+    margin-left: auto;
 }
 
 .account-menu-header {
@@ -1737,8 +1873,8 @@ h1, h2, h3, h4, h5, h6 {
 .auth-card {
     position: relative;
     width: 100%;
-    max-width: 420px;
-    padding: 32px 32px 28px;
+    max-width: 440px;
+    padding: 56px 40px 36px;
     box-sizing: border-box;
     background-color: var(--color-bg-card);
     border-radius: var(--radius-xl);
@@ -1752,14 +1888,24 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .auth-brand {
-    margin: 0;
-    font-size: var(--fs-2xl);
-    color: var(--color-primary);
+    display: flex;
+    justify-content: center;
+    margin: 8px 0 0;
+    line-height: 0;
+}
+
+.auth-logo {
+    display: block;
+    height: 150px;
+    width: auto;
 }
 
 .auth-tagline {
-    margin: 4px 0 20px;
+    max-width: 30ch;
+    margin: 16px auto 32px;
     font-size: var(--fs-md);
+    line-height: 1.5;
+    text-align: center;
     opacity: 0.8;
 }
 
@@ -1911,8 +2057,15 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .account-section h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     margin: 0 0 16px;
     font-size: var(--fs-lg);
+}
+
+.account-section h2 .MuiSvgIcon-root {
+    color: var(--color-secondary);
 }
 
 .account-form {
@@ -1974,7 +2127,11 @@ h1, h2, h3, h4, h5, h6 {
 
 @media (max-width: 599px) {
     .auth-card {
-        padding: 24px 20px 20px;
+        padding: 56px 24px 28px;
+    }
+
+    .auth-logo {
+        height: 130px;
     }
 
     .account-form {

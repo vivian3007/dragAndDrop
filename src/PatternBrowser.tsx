@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@mui/material';
-import { ErrorOutline, Inventory2Outlined, SearchOff } from '@mui/icons-material';
+import { ErrorOutline, ExpandMore, FilterAltOff, Inventory2Outlined, SearchOff } from '@mui/icons-material';
 import EmptyState from './EmptyState.tsx';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
@@ -12,7 +12,7 @@ import PatternDetail from './PatternDetail.tsx';
 import PatternFilters from './PatternFilters.tsx';
 import PatternPagination, { PAGE_SIZE } from './PatternPagination.tsx';
 import { filterAndSortAmigurumis, SortOption } from './filterAmigurumis.ts';
-import { useDebouncedValue } from './useDebouncedValue.ts';
+import { useListFilters } from './useListFilters.ts';
 import { useDesignSearch } from './useDesignSearch.ts';
 import { useStableArray } from './useStableArray.ts';
 import { uniqueTags } from './tags.ts';
@@ -42,7 +42,7 @@ const LoadMore = ({ onLoadMore, busy }: { onLoadMore: () => void; busy: boolean 
     }, [onLoadMore, busy]);
     return (
         <div ref={ref} className="load-more">
-            <Button variant="outlined" onClick={onLoadMore} disabled={busy}>
+            <Button variant="outlined" onClick={onLoadMore} disabled={busy} startIcon={<ExpandMore />}>
                 {t(busy ? 'patterns.loadingMore' : 'patterns.loadMore')}
             </Button>
         </div>
@@ -86,13 +86,14 @@ const PatternBrowser = ({
     const t = useT();
     const { favoriteIds } = useFavorites();
     const [selectedAmigurumi, setSelectedAmigurumi] = useState<Amigurumi | null>(null);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [selectedTags, setSelectedTags] = useState<string[]>([]);
-    const [sortBy, setSortBy] = useState<SortOption>('newest');
+    // Zoekterm, tags, sortering en pagina staan in de URL (zie useListFilters), zodat ze
+    // blijven staan als je een patroon opent en weer teruggaat.
+    const {
+        searchTerm, setSearchTerm, search, selectedTags, setSelectedTags, addTag,
+        sortBy, setSortBy, page, setPage, clearFilters, hasFilters,
+    } = useListFilters(serverSide ? SERVER_SORT_OPTIONS : undefined);
 
-    const debouncedSearchTerm = useDebouncedValue(searchTerm, 250);
-
-    const server = useDesignSearch({ search: debouncedSearchTerm, tags: selectedTags, sort: sortBy }, serverSide);
+    const server = useDesignSearch({ search, tags: selectedTags, sort: sortBy }, serverSide);
 
     // Tags om uit te kiezen. Op de server-variant kennen we alleen de tags van wat al geladen
     // is; die verzamelen we (en je kunt ook zelf een tag intypen).
@@ -111,21 +112,17 @@ const PatternBrowser = ({
     );
 
     const filteredAmigurumis = useMemo(
-        () => serverSide ? server.amigurumis : filterAndSortAmigurumis(amigurumis, debouncedSearchTerm, selectedTags, sortBy, favoriteIds),
-        [serverSide, server.amigurumis, amigurumis, debouncedSearchTerm, selectedTags, sortBy, favoriteIds]
+        () => serverSide ? server.amigurumis : filterAndSortAmigurumis(amigurumis, search, selectedTags, sortBy, favoriteIds),
+        [serverSide, server.amigurumis, amigurumis, search, selectedTags, sortBy, favoriteIds]
     );
 
-    const [page, setPage] = useState(1);
-
-    useEffect(() => {
-        setPage(1);
-    }, [debouncedSearchTerm, selectedTags, sortBy]);
-
     const totalPages = Math.max(1, Math.ceil(filteredAmigurumis.length / PAGE_SIZE));
+    // Een paginanummer uit de URL kan te hoog zijn (lijst is intussen korter geworden).
+    const currentPage = Math.min(page, totalPages);
 
     const pagedAmigurumis = useMemo(
-        () => serverSide ? filteredAmigurumis : filteredAmigurumis.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-        [serverSide, filteredAmigurumis, page]
+        () => serverSide ? filteredAmigurumis : filteredAmigurumis.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+        [serverSide, filteredAmigurumis, currentPage]
     );
 
     const isLoading = serverSide ? server.loading : loading;
@@ -180,7 +177,16 @@ const PatternBrowser = ({
             {isLoading ? (
                 <CardGridSkeleton className="my-pattern-container" />
             ) : filteredAmigurumis.length === 0 ? (
-                <EmptyState icon={<SearchOff />}>{t('patterns.noResults')}</EmptyState>
+                <EmptyState
+                    icon={<SearchOff />}
+                    actions={hasFilters ? (
+                        <Button variant="outlined" startIcon={<FilterAltOff />} onClick={clearFilters}>
+                            {t('filters.clear')}
+                        </Button>
+                    ) : undefined}
+                >
+                    {t('patterns.noResults')}
+                </EmptyState>
             ) : (
                 <MasonryGrid
                     className="my-pattern-container"
@@ -195,6 +201,7 @@ const PatternBrowser = ({
                             amigurumi={amigurumi}
                             onPatternClick={handlePatternClick}
                             onCardClick={setSelectedAmigurumi}
+                            onTagClick={addTag}
                             showOwner={showOwner}
                         />
                     )}
@@ -205,7 +212,7 @@ const PatternBrowser = ({
                     <LoadMore onLoadMore={server.loadMore} busy={server.updating} />
                 )
             ) : (
-                <PatternPagination page={page} totalPages={totalPages} onPageChange={setPage} />
+                <PatternPagination page={currentPage} totalPages={totalPages} onPageChange={setPage} />
             )}
             <PatternDetail
                 amigurumi={selectedAmigurumi}

@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import React, { useEffect, useState } from 'react';
 import { Typography, CircularProgress, TextField, Button, Chip, Box, DialogContent, FormControlLabel, Switch } from '@mui/material';
+import { Add, SaveOutlined } from '@mui/icons-material';
 import { setDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase-config.js';
 import { useAuth } from './auth/AuthProvider';
@@ -230,6 +231,7 @@ const NewPattern = ({
                                 <Button
                                     onClick={handleAddTag}
                                     variant="contained"
+                                    startIcon={<Add />}
                                     sx={{ ml: 1 }}
                                     disabled={!tagInput.trim()}
                                 >
@@ -284,6 +286,7 @@ const NewPattern = ({
                                 type="submit"
                                 variant="contained"
                                 fullWidth
+                                startIcon={loading ? undefined : <SaveOutlined />}
                                 sx={{ width: 1, paddingY: 2 }}
                                 disabled={loading}
                             >
