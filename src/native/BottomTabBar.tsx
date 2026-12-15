@@ -8,6 +8,7 @@ import {
 import { useT } from "../i18n/LanguageProvider";
 import { useAuth } from "../auth/AuthProvider";
 import { profilePath } from "../UserLink.tsx";
+import { isLegalPath } from "../legal/legalPaths";
 
 // Pagina's zonder tabbalk: inloggen, en de editor (een "taak" met een eigen kopregel en
 // terugknop, zoals native apps ook doen bij bewerken).
@@ -20,9 +21,9 @@ function hidesTabBar(pathname: string) {
 function BottomTabBar() {
     const t = useT();
     const { pathname } = useLocation();
-    const { username } = useAuth();
+    const { user, username } = useAuth();
 
-    if (!Capacitor.isNativePlatform() || hidesTabBar(pathname)) return null;
+    if (!Capacitor.isNativePlatform() || hidesTabBar(pathname) || (isLegalPath(pathname) && !user)) return null;
 
     const ownProfile = username ? profilePath(username) : "/account";
     const tabs = [

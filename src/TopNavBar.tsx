@@ -37,6 +37,7 @@ import { AVAILABLE_LOCALES, useLanguage, useT } from "./i18n/LanguageProvider";
 import { logOut, useAuth } from "./auth/AuthProvider";
 import { profilePath } from "./UserLink.tsx";
 import stitchifyLogo from "./assets/stitchify-logo.png";
+import { isLegalPath } from "./legal/legalPaths";
 
 // Iconen gelijk aan de tabbalk van de app (native/BottomTabBar).
 const navLinks = [
@@ -80,6 +81,7 @@ function TopNavBar() {
     // telefoon, die een eigen kopregel met terugknop heeft (editor/EditorHeader).
     const inEditor = /^\/[^/]+\/editor$/.test(location.pathname);
     if (location.pathname === '/'
+        || (isLegalPath(location.pathname) && !user && !authLoading)
         || (Capacitor.isNativePlatform() && !(inEditor && !isCompact))
         || (inEditor && isCompact)) {
         return null;

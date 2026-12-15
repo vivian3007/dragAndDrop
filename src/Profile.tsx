@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Avatar, Box, Button, Skeleton, Typography } from '@mui/material';
-import { Check, ErrorOutline, PersonAdd, PersonOffOutlined, PersonRemove, PhotoCameraOutlined, Settings, ViewInArOutlined } from '@mui/icons-material';
+import { Avatar, Box, Button, IconButton, ListItemIcon, Menu, MenuItem, Skeleton, Typography } from '@mui/material';
+import { Block, Check, ErrorOutline, FlagOutlined, MoreHoriz, PersonAdd, PersonOffOutlined, PersonRemove, PhotoCameraOutlined, Settings, ViewInArOutlined } from '@mui/icons-material';
 import { collection, doc, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { useCollection } from 'react-firebase-hooks/firestore';
 import { db } from '../firebase-config.js';
@@ -17,6 +17,8 @@ import { lookupUidByUsername } from './users/usernames';
 import { useT } from './i18n/LanguageProvider';
 import { useFollowCounts, useFollowing } from './follows/FollowingProvider';
 import { timestampMillis } from './timestamps.ts';
+import ReportDialog, { ReportTarget } from './moderation/ReportDialog.tsx';
+import { useBlocked } from './moderation/BlockedProvider.tsx';
 
 // Openbaar profiel, op gebruikersnaam (/profile/:username). Ontwerpen en foto's slaan hun
 // eigenaar op als uid; dat zoeken we hier bij de naam op.
@@ -84,6 +86,49 @@ const FollowButton = ({ userId }: { userId: string }) => {
     );
 };
 
+// ⋯ naast Volgen op andermans profiel: gebruiker melden of blokkeren.
+const ProfileMoreMenu = ({ userId }: { userId: string }) => {
+    const t = useT();
+    const { blockedIds, block } = useBlocked();
+    const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+    const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+    return (
+        <>
+            <IconButton
+                onClick={(e) => setAnchor(e.currentTarget)}
+                aria-label={t('detail.more')}
+                title={t('detail.more')}
+                aria-haspopup="menu"
+                aria-expanded={Boolean(anchor)}
+            >
+                <MoreHoriz />
+            </IconButton>
+            <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+                <MenuItem onClick={() => {
+                    setAnchor(null);
+                    setReportTarget({ type: 'user', targetId: userId, targetUserId: userId });
+                }}>
+                    <ListItemIcon><FlagOutlined fontSize="small" /></ListItemIcon>
+                    {t('report.title.user')}
+                </MenuItem>
+                {!blockedIds.has(userId) && (
+                    <MenuItem
+                        onClick={() => {
+                            setAnchor(null);
+                            if (window.confirm(t('block.confirm'))) block(userId);
+                        }}
+                        sx={{ color: 'var(--color-danger)' }}
+                    >
+                        <ListItemIcon><Block fontSize="small" sx={{ color: 'var(--color-danger)' }} /></ListItemIcon>
+                        {t('block.block')}
+                    </MenuItem>
+                )}
+            </Menu>
+            <ReportDialog target={reportTarget} onClose={() => setReportTarget(null)} />
+        </>
+    );
+};
+
 // Inhoud van het profiel. `userId` is het uid waarmee ontwerpen/foto's zijn opgeslagen.
 const ProfileContent = ({ userId, username }: { userId: string; username: string }) => {
     const navigate = useNavigate();
@@ -94,6 +139,8 @@ const ProfileContent = ({ userId, username }: { userId: string; username: string
     const [selectedAmigurumi, setSelectedAmigurumi] = useState<Amigurumi | null>(null);
     const { makes, loading: makesLoading } = useMakes('user_id', userId);
     const followCounts = useFollowCounts(userId);
+    const { blockedIds, unblock } = useBlocked();
+    const isBlocked = blockedIds.has(userId);
 
     const [snapshot, loading, error] = useCollection(
         query(collection(db, 'amigurumi'), where('user_id', '==', userId))
@@ -158,7 +205,12 @@ const ProfileContent = ({ userId, username }: { userId: string; username: string
                 </div>
                 {!isOwnProfile && (
                     <div className="profile-header-actions">
-                        <FollowButton userId={userId} />
+                        {isBlocked ? (
+                            <Button variant="outlined" onClick={() => unblock(userId)}>{t('block.unblock')}</Button>
+                        ) : (
+                            <FollowButton userId={userId} />
+                        )}
+                        <ProfileMoreMenu userId={userId} />
                     </div>
                 )}
                 {isOwnProfile && (
@@ -175,6 +227,10 @@ const ProfileContent = ({ userId, username }: { userId: string; username: string
                 )}
             </Box>
 
+            {isBlocked ? (
+                <EmptyState icon={<Block />}>{t('block.profileHidden', { username })}</EmptyState>
+            ) : (
+            <>
             <h2 className="profile-section-title">{t('profile.designs')}</h2>
             {loading ? (
                 <CardGridSkeleton className="my-pattern-container" count={3} />
@@ -218,6 +274,8 @@ const ProfileContent = ({ userId, username }: { userId: string; username: string
                     />
                 )}
             </div>
+            </>
+            )}
 
             <PatternDetail
                 amigurumi={selectedAmigurumi}

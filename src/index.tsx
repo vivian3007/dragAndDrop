@@ -8,6 +8,7 @@ import { LanguageProvider } from "./i18n/LanguageProvider";
 import { AuthProvider } from "./auth/AuthProvider";
 import { FavoritesProvider } from "./favorites/FavoritesProvider";
 import { FollowingProvider } from "./follows/FollowingProvider";
+import { BlockedProvider } from "./moderation/BlockedProvider";
 
 const container = document.getElementById("root");
 const root = createRoot(container!);
@@ -17,9 +18,11 @@ root.render(
             <AuthProvider>
                 <FavoritesProvider>
                     <FollowingProvider>
-                        <BrowserRouter>
-                            <App />
-                        </BrowserRouter>
+                        <BlockedProvider>
+                            <BrowserRouter>
+                                <App />
+                            </BrowserRouter>
+                        </BlockedProvider>
                     </FollowingProvider>
                 </FavoritesProvider>
             </AuthProvider>

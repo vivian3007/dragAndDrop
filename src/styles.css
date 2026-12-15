@@ -1909,6 +1909,87 @@ h1, h2, h3, h4, h5, h6 {
     opacity: 0.8;
 }
 
+.auth-legal {
+    margin: 20px 0 0;
+    font-size: var(--fs-sm);
+    line-height: 1.5;
+    text-align: center;
+    opacity: 0.85;
+}
+
+.auth-legal a {
+    color: var(--color-primary);
+}
+
+/* ===== Privacyverklaring en voorwaarden (legal/LegalPage.tsx) ===== */
+
+.legal-page {
+    min-height: 100vh;
+    padding: 24px 16px 48px;
+    box-sizing: border-box;
+}
+
+.legal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    max-width: 760px;
+    margin: 0 auto 16px;
+}
+
+.legal-logo {
+    display: block;
+    height: 48px;
+    width: auto;
+}
+
+.legal-card {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 32px 40px;
+    box-sizing: border-box;
+    background-color: var(--color-bg-card);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-card);
+    line-height: 1.6;
+}
+
+.legal-card h1 {
+    margin: 12px 0 4px;
+    font-size: var(--fs-2xl);
+    color: var(--color-primary);
+}
+
+.legal-card h2 {
+    margin: 28px 0 8px;
+    font-size: var(--fs-lg);
+}
+
+.legal-card ul {
+    padding-left: 22px;
+}
+
+.legal-card li + li {
+    margin-top: 6px;
+}
+
+.legal-updated {
+    margin-top: 0;
+    font-size: var(--fs-sm);
+    opacity: 0.7;
+}
+
+.legal-contact a {
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+@media (max-width: 599px) {
+    .legal-card {
+        padding: 24px 20px;
+    }
+}
+
 .auth-heading {
     margin: 0 0 6px;
     font-size: var(--fs-lg);
@@ -2066,6 +2147,44 @@ h1, h2, h3, h4, h5, h6 {
 
 .account-section h2 .MuiSvgIcon-root {
     color: var(--color-secondary);
+}
+
+.account-section--danger h2,
+.account-section--danger h2 .MuiSvgIcon-root {
+    color: var(--color-danger);
+}
+
+.account-delete-list {
+    margin: 0 0 12px;
+    padding-left: 20px;
+    line-height: 1.6;
+}
+
+.account-legal-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+}
+
+.account-legal-links a {
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+.blocked-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.blocked-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
 }
 
 .account-form {
@@ -2333,6 +2452,9 @@ h1, h2, h3, h4, h5, h6 {
 
 /* "Accountinstellingen" op je eigen profiel, rechts in de kop. */
 .profile-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin-left: auto;
 }
 

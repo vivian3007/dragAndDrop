@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import LanguageSelect from './i18n/LanguageSelect';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Button, Chip, CircularProgress, DialogContent, IconButton, InputAdornment, TextField, Typography } from '@mui/material';
-import { ArrowBack, CheckCircle, ErrorOutline, LockOutlined, LockReset, Logout, PersonOutline, SaveOutlined, Visibility, VisibilityOff } from '@mui/icons-material';
+import { ArrowBack, CheckCircle, ErrorOutline, GavelOutlined, LockOutlined, LockReset, Logout, PersonOutline, SaveOutlined, Visibility, VisibilityOff } from '@mui/icons-material';
 import { EmailAuthProvider, reauthenticateWithCredential, sendEmailVerification, updatePassword } from 'firebase/auth';
 import { toast } from 'react-toastify';
 import { logOut, useAuth } from './auth/AuthProvider';
@@ -13,6 +13,8 @@ import AppDialog from './AppDialog';
 import { claimUsername, isUsernameAvailable, usernameError } from './users/usernames';
 import UsernameField, { UsernameStatus } from './users/UsernameField';
 import { useT } from './i18n/LanguageProvider';
+import BlockedUsersSection from './account/BlockedUsersSection';
+import DeleteAccountSection from './account/DeleteAccountSection';
 
 // Accountpagina: alleen bereikbaar via RequireAuth, dus `user` is hier altijd gezet.
 const Account = () => {
@@ -229,6 +231,18 @@ const Account = () => {
                     {t('account.changePassword')}
                 </Button>
             </section>
+
+            <BlockedUsersSection />
+
+            <section className="account-section">
+                <h2><GavelOutlined aria-hidden="true" />{t('legal.sectionTitle')}</h2>
+                <div className="account-legal-links">
+                    <Link to="/privacy">{t('legal.privacy.title')}</Link>
+                    <Link to="/voorwaarden">{t('legal.terms.title')}</Link>
+                </div>
+            </section>
+
+            <DeleteAccountSection />
 
             <AppDialog open={passwordDialogOpen} onClose={closePasswordDialog} maxWidth="xs">
                 <DialogContent sx={{ padding: 4 }}>

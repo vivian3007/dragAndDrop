@@ -1,5 +1,6 @@
 import { useCallback, useState, type ReactElement } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { FormattedMessage } from 'react-intl';
 import { Alert, Box, Button, CircularProgress, IconButton, InputAdornment, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { LockOutlined, MailOutline, Visibility, VisibilityOff } from '@mui/icons-material';
 import {
@@ -230,6 +231,25 @@ const Login = () => {
                         </button>
                     )}
                 </Box>
+
+                {/* Bij registreren: akkoord met voorwaarden en privacyverklaring; anders gewoon de links. */}
+                <p className="auth-legal">
+                    {mode === 'register' ? (
+                        <FormattedMessage
+                            id="login.legalConsent"
+                            values={{
+                                terms: (chunks) => <Link to="/voorwaarden">{chunks}</Link>,
+                                privacy: (chunks) => <Link to="/privacy">{chunks}</Link>,
+                            }}
+                        />
+                    ) : (
+                        <>
+                            <Link to="/privacy">{t('legal.privacy.title')}</Link>
+                            {' · '}
+                            <Link to="/voorwaarden">{t('legal.terms.title')}</Link>
+                        </>
+                    )}
+                </p>
             </div>
         </div>
     );

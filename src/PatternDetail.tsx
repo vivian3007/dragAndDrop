@@ -21,11 +21,13 @@ import {
 } from '@mui/material';
 import {
     ArrowBack,
+    Block,
     ContentCopy,
     Delete,
     EditOutlined,
     Favorite,
     FavoriteBorder,
+    FlagOutlined,
     MoreHoriz,
     NotesOutlined,
     ViewInArOutlined,
@@ -48,6 +50,8 @@ import { useT } from './i18n/LanguageProvider';
 import { sizedImageUrl } from './uploadImage.ts';
 import { useFavorites } from './favorites/FavoritesProvider';
 import { timestampDate } from './timestamps.ts';
+import ReportDialog, { ReportTarget } from './moderation/ReportDialog.tsx';
+import { useBlocked } from './moderation/BlockedProvider.tsx';
 
 type DetailTab = 'about' | 'yarn' | 'makes' | 'copies';
 
@@ -93,6 +97,10 @@ const PatternDetail = ({
     const [copies, setCopies] = useState<Amigurumi[] | null>(null);
     const [makesCount, setMakesCount] = useState(0);
     const [editMenuAnchor, setEditMenuAnchor] = useState<HTMLElement | null>(null);
+    // ⋯-menu bij andermans ontwerp: melden of de maker blokkeren.
+    const [otherMenuAnchor, setOtherMenuAnchor] = useState<HTMLElement | null>(null);
+    const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+    const { block } = useBlocked();
     const [editOpen, setEditOpen] = useState(false);
     const [copyOpen, setCopyOpen] = useState(false);
 
@@ -374,6 +382,46 @@ const PatternDetail = ({
                                             {t('detail.delete')}
                                         </MenuItem>
                                     </Menu>
+                                </>
+                            )}
+                            {!isOwner && isLoggedIn && (
+                                <>
+                                    <IconButton
+                                        onClick={(e) => setOtherMenuAnchor(e.currentTarget)}
+                                        aria-label={t('detail.more')}
+                                        title={t('detail.more')}
+                                        aria-haspopup="menu"
+                                        aria-expanded={Boolean(otherMenuAnchor)}
+                                        className="detail-more"
+                                    >
+                                        <MoreHoriz />
+                                    </IconButton>
+                                    <Menu
+                                        anchorEl={otherMenuAnchor}
+                                        open={Boolean(otherMenuAnchor)}
+                                        onClose={() => setOtherMenuAnchor(null)}
+                                    >
+                                        <MenuItem onClick={() => {
+                                            setOtherMenuAnchor(null);
+                                            setReportTarget({ type: 'design', targetId: amigurumi.id, targetUserId: amigurumi.user_id });
+                                        }}>
+                                            <ListItemIcon><FlagOutlined fontSize="small" /></ListItemIcon>
+                                            {t('report.title.design')}
+                                        </MenuItem>
+                                        <MenuItem
+                                            onClick={async () => {
+                                                setOtherMenuAnchor(null);
+                                                if (!window.confirm(t('block.confirm'))) return;
+                                                await block(amigurumi.user_id);
+                                                onClose();
+                                            }}
+                                            sx={{ color: 'var(--color-danger)' }}
+                                        >
+                                            <ListItemIcon><Block fontSize="small" sx={{ color: 'var(--color-danger)' }} /></ListItemIcon>
+                                            {t('block.blockMaker')}
+                                        </MenuItem>
+                                    </Menu>
+                                    <ReportDialog target={reportTarget} onClose={() => setReportTarget(null)} />
                                 </>
                             )}
                         </div>

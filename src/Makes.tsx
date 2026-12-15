@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Box, Button, Card, CircularProgress, DialogContent, IconButton, TextField, Typography } from '@mui/material';
-import { CameraAlt, Delete, PhotoCameraOutlined, SendOutlined } from '@mui/icons-material';
+import { CameraAlt, Delete, FlagOutlined, PhotoCameraOutlined, SendOutlined } from '@mui/icons-material';
 import EmptyState from './EmptyState.tsx';
 import { collection, deleteDoc, doc, getDocs, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
@@ -16,6 +16,8 @@ import UserLink from './UserLink.tsx';
 import { sizedImageUrl, uploadPatternImage } from './uploadImage.ts';
 import { useT } from './i18n/LanguageProvider';
 import { timestampMillis } from './timestamps.ts';
+import ReportDialog, { ReportTarget } from './moderation/ReportDialog.tsx';
+import { useBlocked } from './moderation/BlockedProvider.tsx';
 
 const createdAtMillis = (make: Make) => timestampMillis(make.createdAt);
 
@@ -79,11 +81,16 @@ export const MakeGrid = ({
     const t = useT();
     const loggedInUser = useAuth().user?.uid;
     const minColumns = useResponsiveMinColumns();
+    const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+    // Foto's van gebruikers die je geblokkeerd hebt, zie je niet.
+    const { blockedIds } = useBlocked();
+    const visibleMakes = blockedIds.size ? makes.filter((make) => !blockedIds.has(make.user_id)) : makes;
 
     return (
+        <>
         <MasonryGrid
             className="make-grid"
-            items={makes}
+            items={visibleMakes}
             columnWidth={columnWidth}
             minColumns={minColumns}
             compactGap={10}
@@ -118,6 +125,20 @@ export const MakeGrid = ({
                                     <Delete fontSize="small" />
                                 </IconButton>
                             )}
+                            {loggedInUser && make.user_id !== loggedInUser && (
+                                <IconButton
+                                    size="small"
+                                    className="make-delete"
+                                    aria-label={t('report.title.make')}
+                                    title={t('report.title.make')}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setReportTarget({ type: 'make', targetId: make.id, targetUserId: make.user_id });
+                                    }}
+                                >
+                                    <FlagOutlined fontSize="small" />
+                                </IconButton>
+                            )}
                         </div>
                         {caption === 'maker' ? (
                             <div className="make-card-maker">
@@ -143,6 +164,8 @@ export const MakeGrid = ({
                 );
             }}
         />
+        <ReportDialog target={reportTarget} onClose={() => setReportTarget(null)} />
+        </>
     );
 };
 

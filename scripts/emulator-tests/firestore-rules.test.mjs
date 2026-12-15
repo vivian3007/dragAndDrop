@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 import {
-    collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, increment, initializeFirestore, setDoc, setLogLevel, updateDoc, writeBatch,
+    collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, increment, initializeFirestore, serverTimestamp, setDoc, setLogLevel, updateDoc, writeBatch,
 } from 'firebase/firestore';
 
 // Geweigerde schrijfacties zijn hier juist de bedoeling; die hoeft de SDK niet te loggen.
@@ -35,6 +35,7 @@ const { auth: adminAuth, db: adminDb } = admin();
 await resetEmulator();
 await adminAuth.createUser({ uid: 'alice', email: 'alice@test.nl', password: 'wachtwoord123' });
 await adminAuth.createUser({ uid: 'bob', email: 'bob@test.nl', password: 'wachtwoord123' });
+await adminAuth.createUser({ uid: 'carol', email: 'carol@test.nl', password: 'wachtwoord123' });
 const seed = {
     'amigurumi/a1': { name: 'Beer van Alice', user_id: 'alice', favorite: false },
     'amigurumi/b1': { name: 'Konijn van Bob', user_id: 'bob', favorite: false },
@@ -52,6 +53,7 @@ for (const [path, data] of Object.entries(seed)) await adminDb.doc(path).set(dat
 const anon = await client(null);
 const bob = await client('bob@test.nl');
 const alice = await client('alice@test.nl');
+const carol = await client('carol@test.nl');
 
 console.log('Niet ingelogd');
 await check('mag één gebruikersnaam opzoeken (beschikbaarheid bij registreren)', () => allowed(getDoc(doc(anon.db, 'usernames/alice'))));
@@ -148,8 +150,37 @@ await check('alleen "followers" zonder "following": geweigerd', () => denied(set
 await check('Alice mag Bob niet namens Bob iemand laten volgen', () => denied(follow(alice, 'bob', 'nobody')));
 await check('jezelf volgen: geweigerd', () => denied(follow(bob, 'bob', 'bob')));
 await check('half ontvolgen (één kant laten staan): geweigerd', () => denied(deleteDoc(doc(bob.db, 'users/bob/following/alice'))));
-await check('Alice mag Bobs volg-relatie niet weghalen', () => denied(follow(alice, 'bob', 'alice', false)));
+await check('een derde (Carol) mag Bobs volg-relatie niet weghalen', () => denied(follow(carol, 'bob', 'alice', false)));
 await check('Bob mag Alice weer ontvolgen', () => allowed(follow(bob, 'bob', 'alice', false)));
+await check('de gevolgde (Alice) mag een volger verwijderen (blokkeren, account weg)', async () => {
+    await follow(bob, 'bob', 'alice');
+    await allowed(follow(alice, 'bob', 'alice', false));
+});
+
+console.log('\nBlokkeren');
+await check('Alice mag Bob blokkeren', () => allowed(setDoc(doc(alice.db, 'users/alice/blocked/bob'), { createdAt: new Date() })));
+await check('Bob mag niet zien wie Alice blokkeert', () => denied(getDocs(collection(bob.db, 'users/alice/blocked'))));
+await check('Bob mag niemand blokkeren namens Alice', () => denied(setDoc(doc(bob.db, 'users/alice/blocked/carol'), { createdAt: new Date() })));
+await check('jezelf blokkeren: geweigerd', () => denied(setDoc(doc(alice.db, 'users/alice/blocked/alice'), { createdAt: new Date() })));
+await check('geblokkeerde Bob kan Alice niet volgen', () => denied(follow(bob, 'bob', 'alice')));
+await check('Alice mag Bob deblokkeren, daarna kan Bob weer volgen', async () => {
+    await allowed(deleteDoc(doc(alice.db, 'users/alice/blocked/bob')));
+    await allowed(follow(bob, 'bob', 'alice'));
+    await follow(bob, 'bob', 'alice', false);
+});
+
+console.log('\nMelden');
+const report = (who, data) => setDoc(doc(collection(who.db, 'reports')), {
+    type: 'design', targetId: 'a1', targetUserId: 'alice', reason: 'spam', details: '', reporterUid: 'bob', createdAt: serverTimestamp(), ...data,
+});
+await check('Bob mag een ontwerp van Alice melden', () => allowed(report(bob, {})));
+await check('melden op andermans naam: geweigerd', () => denied(report(bob, { reporterUid: 'carol' })));
+await check('eigen inhoud melden: geweigerd', () => denied(report(bob, { targetUserId: 'bob' })));
+await check('onbekende reden: geweigerd', () => denied(report(bob, { reason: 'saai' })));
+await check('onbekend type: geweigerd', () => denied(report(bob, { type: 'reactie' })));
+await check('extra velden: geweigerd', () => denied(report(bob, { email: 'x' })));
+await check('te lange toelichting: geweigerd', () => denied(report(bob, { details: 'x'.repeat(1001) })));
+await check('meldingen lezen: geweigerd', () => denied(getDocs(collection(bob.db, 'reports'))));
 
 console.log('\nVormen (als Bob)');
 await check('mag geen vorm aan andermans ontwerp toevoegen', () => denied(setDoc(doc(bob.db, 'shapes/s2'), { amigurumi_id: 'a1', type: 'Sphere' })));
@@ -211,9 +242,24 @@ await check('andermans naam vrijgeven: geweigerd', () => denied(deleteDoc(doc(bo
 await check('lijst van alle gebruikersnamen opvragen: geweigerd', () => denied(getDocs(collection(bob.db, 'usernames'))));
 await check('andermans gebruikersdocument wijzigen: geweigerd', () => denied(setDoc(doc(bob.db, 'users/alice'), { username: 'bobby' })));
 
+console.log('\nAccount verwijderen (als Bob)');
+await check('foto-adressen voor de beheerder vastleggen', () => allowed(setDoc(doc(collection(bob.db, 'photoDeletions')), { imageUrls: ['https://res.cloudinary.com/x.jpg'], createdAt: serverTimestamp() })));
+await check('foto-adressen met extra velden: geweigerd', () => denied(setDoc(doc(collection(bob.db, 'photoDeletions')), { imageUrls: [], uid: 'bob', createdAt: serverTimestamp() })));
+await check('foto-adressen lezen: geweigerd', () => denied(getDocs(collection(bob.db, 'photoDeletions'))));
+await check('andermans garen verwijderen: geweigerd', () => denied(deleteDoc(doc(bob.db, 'yarn/ya'))));
+await check('eigen garen verwijderen', () => allowed(deleteDoc(doc(bob.db, 'yarn/kopie-y'))));
+await check('andermans gebruikersdocument verwijderen: geweigerd', () => denied(deleteDoc(doc(bob.db, 'users/alice'))));
+await check('gebruikersnaam en gebruikersdocument samen verwijderen', async () => {
+    const batch = writeBatch(bob.db);
+    batch.delete(doc(bob.db, 'usernames/bobby'));
+    batch.delete(doc(bob.db, 'users/bob'));
+    await allowed(batch.commit());
+    assert.equal((await getDoc(doc(anon.db, 'usernames/bobby'))).exists(), false);
+});
+
 console.log('\nOverig');
 await check('onbekende collectie: geweigerd', () => denied(setDoc(doc(bob.db, 'geheim/x'), { a: 1 })));
 
-await Promise.all([anon, bob, alice].map(({ app }) => deleteApp(app)));
+await Promise.all([anon, bob, alice, carol].map(({ app }) => deleteApp(app)));
 summary();
 process.exit();

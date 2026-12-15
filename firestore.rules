@@ -47,7 +47,8 @@ service cloud.firestore {
         && (!('username' in request.resource.data)
             || (validUsername(request.resource.data.username)
                 && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid));
-      allow delete: if false;
+      // Alleen bij het verwijderen van je account (src/account/deleteAccount.ts).
+      allow delete: if signedIn() && request.auth.uid == uid;
     }
 
     // Reserveringen van gebruikersnamen: het document-id ís de naam, dus elke naam kan maar
@@ -63,9 +64,11 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == name;
       allow update: if false;
       // Vrijgeven bij het kiezen van een nieuwe naam: alleen je eigen naam, en alleen als je
-      // gebruikersdocument er (na deze batch) niet meer naar verwijst.
+      // gebruikersdocument er (na deze batch) niet meer naar verwijst, of niet meer bestaat
+      // (account verwijderd).
       allow delete: if signedIn() && resource.data.uid == request.auth.uid
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username != name;
+        && (!existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+            || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username != name);
     }
 
     function designPath(amigurumiId) {
@@ -104,9 +107,11 @@ service cloud.firestore {
     }
 
     // Volgen: users/{ik}/following/{ander} en users/{ander}/followers/{ik} bestaan altijd
-    // samen (in één batch geschreven en weer weggehaald). Alleen jijzelf mag jou laten volgen
-    // of ontvolgen, en jezelf volgen kan niet. Wie wie volgt is zichtbaar voor ingelogde
-    // gebruikers (om volgers te tellen).
+    // samen (in één batch geschreven en weer weggehaald). Alleen jijzelf mag jou laten volgen,
+    // jezelf volgen kan niet, en iemand die jou geblokkeerd heeft kun je niet volgen. Beëindigen
+    // mag van beide kanten: de volger (ontvolgen) en de gevolgde (bij blokkeren of het
+    // verwijderen van je account). Wie wie volgt is zichtbaar voor ingelogde gebruikers (om
+    // volgers te tellen).
     function followingPath(uid, targetUid) {
       return /databases/$(database)/documents/users/$(uid)/following/$(targetUid);
     }
@@ -115,12 +120,17 @@ service cloud.firestore {
       return /databases/$(database)/documents/users/$(targetUid)/followers/$(uid);
     }
 
+    function blockedPath(uid, targetUid) {
+      return /databases/$(database)/documents/users/$(uid)/blocked/$(targetUid);
+    }
+
     match /users/{uid}/following/{targetUid} {
       allow read: if signedIn();
       allow create: if signedIn() && request.auth.uid == uid && targetUid != uid
         && request.resource.data.keys().hasOnly(['createdAt'])
+        && !exists(blockedPath(targetUid, uid))
         && existsAfter(followerPath(targetUid, uid));
-      allow delete: if signedIn() && request.auth.uid == uid
+      allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == targetUid)
         && !existsAfter(followerPath(targetUid, uid));
       allow update: if false;
     }
@@ -129,9 +139,21 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && request.auth.uid == uid && targetUid != uid
         && request.resource.data.keys().hasOnly(['createdAt'])
+        && !exists(blockedPath(targetUid, uid))
         && existsAfter(followingPath(uid, targetUid));
-      allow delete: if signedIn() && request.auth.uid == uid
+      allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == targetUid)
         && !existsAfter(followingPath(uid, targetUid));
+      allow update: if false;
+    }
+
+    // Geblokkeerde gebruikers: users/{ik}/blocked/{ander}. Privé: alleen jijzelf ziet wie je
+    // geblokkeerd hebt. De app verbergt hun ontwerpen en foto's voor jou, en zij kunnen jou
+    // niet meer volgen (zie hierboven).
+    match /users/{uid}/blocked/{targetUid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && targetUid != uid
+        && request.resource.data.keys().hasOnly(['createdAt']);
+      allow delete: if signedIn() && request.auth.uid == uid;
       allow update: if false;
     }
 
@@ -180,7 +202,8 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.user_id == myUid();
       allow update: if signedIn() && request.resource.data.user_id == myUid()
         && (resource.data.get('user_id', null) == null || resource.data.user_id == myUid());
-      allow delete: if false;
+      // Eigen garen weghalen (bij het verwijderen van je account).
+      allow delete: if signedIn() && resource.data.get('user_id', null) == myUid();
     }
 
     // Foto's van gemaakte amigurumi: iedereen mag kijken, alleen jijzelf mag jouw foto's
@@ -191,6 +214,33 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['amigurumi_id', 'amigurumi_name', 'user_id', 'imageUrl', 'note', 'createdAt']);
       allow update: if false;
       allow delete: if signedIn() && resource.data.user_id == myUid();
+    }
+
+    // Meldingen van ongepaste inhoud (ontwerp, foto of gebruiker). Iedereen die is ingelogd mag
+    // er een indienen, op eigen naam; lezen en afhandelen doet de beheerder in de
+    // Firebase-console (daar gelden deze regels niet). Achteraf wijzigen kan niet.
+    match /reports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['type', 'targetId', 'targetUserId', 'reason', 'details', 'reporterUid', 'createdAt'])
+        && request.resource.data.reporterUid == myUid()
+        && request.resource.data.type in ['design', 'make', 'user']
+        && request.resource.data.reason in ['inappropriate', 'spam', 'copyright', 'harassment', 'other']
+        && request.resource.data.targetId is string && request.resource.data.targetId.size() <= 128
+        && request.resource.data.targetUserId is string && request.resource.data.targetUserId != myUid()
+        && request.resource.data.details is string && request.resource.data.details.size() <= 1000
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // Foto's die na het verwijderen van een account nog bij Cloudinary staan. De app kan daar
+    // zelf niets verwijderen; de beheerder haalt ze weg en verwijdert daarna dit document
+    // (zie README, "Account verwijderen"). Alleen aanmaken, met enkel de foto-adressen.
+    match /photoDeletions/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['imageUrls', 'createdAt'])
+        && request.resource.data.imageUrls is list && request.resource.data.imageUrls.size() <= 500
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
     }
 
     // Alles wat hierboven niet genoemd is: dicht.

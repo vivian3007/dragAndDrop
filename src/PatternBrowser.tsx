@@ -19,6 +19,7 @@ import { uniqueTags } from './tags.ts';
 import { useResponsiveMinColumns } from './useResponsiveMinColumns.ts';
 import { useT } from './i18n/LanguageProvider';
 import { useFavorites } from './favorites/FavoritesProvider';
+import { useBlocked } from './moderation/BlockedProvider';
 
 
 const NO_DESIGNS: Amigurumi[] = [];
@@ -111,10 +112,12 @@ const PatternBrowser = ({
         uniqueTags(serverSide ? [...seenTags, ...selectedTags] : amigurumis.flatMap((a) => a.tags ?? [])).sort((a, b) => a.localeCompare(b))
     );
 
-    const filteredAmigurumis = useMemo(
-        () => serverSide ? server.amigurumis : filterAndSortAmigurumis(amigurumis, search, selectedTags, sortBy, favoriteIds),
-        [serverSide, server.amigurumis, amigurumis, search, selectedTags, sortBy, favoriteIds]
-    );
+    // Ontwerpen van gebruikers die je geblokkeerd hebt, zie je nergens.
+    const { blockedIds } = useBlocked();
+    const filteredAmigurumis = useMemo(() => {
+        const list = serverSide ? server.amigurumis : filterAndSortAmigurumis(amigurumis, search, selectedTags, sortBy, favoriteIds);
+        return blockedIds.size ? list.filter((a) => !blockedIds.has(a.user_id)) : list;
+    }, [serverSide, server.amigurumis, amigurumis, search, selectedTags, sortBy, favoriteIds, blockedIds]);
 
     const totalPages = Math.max(1, Math.ceil(filteredAmigurumis.length / PAGE_SIZE));
     // Een paginanummer uit de URL kan te hoog zijn (lijst is intussen korter geworden).

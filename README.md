@@ -1,1 +1,88 @@
-# dragAndDrop
+# Stitchify
+
+Ontwerp je eigen amigurumi en krijg er meteen een haakpatroon bij. React + Vite, Firebase
+(Authentication en Cloud Firestore), foto's via Cloudinary, en Capacitor voor de Android- en
+iOS-app.
+
+## Ontwikkelen
+
+```sh
+npm install
+npm run dev                 # app tegen de echte Firebase
+npm test                    # unit tests
+```
+
+Met de lokale Firebase-emulator (raakt de echte database niet):
+
+```sh
+npm run emulators                       # in een apart venster
+npx tsx scripts/emulator-seed.mjs       # testdata: tester@test.nl / maker@test.nl, wachtwoord testwachtwoord123
+npm run dev:emulators                   # http://localhost:5174
+npm run test:emulator                   # test o.a. firestore.rules
+```
+
+## Publiceren
+
+Eenmalig: `npx firebase-tools login`.
+
+```sh
+npm run build
+npx firebase-tools deploy --only firestore:rules     # na wijzigingen in firestore.rules
+npx firebase-tools deploy --only hosting            # webversie, privacyverklaring en voorwaarden
+```
+
+De webversie staat daarna op https://stitchify-854f7.web.app. De links voor de app stores:
+
+- Privacyverklaring: https://stitchify-854f7.web.app/privacy
+- Gebruiksvoorwaarden: https://stitchify-854f7.web.app/voorwaarden
+
+De teksten staan in `src/legal/legalContent.ts` (Nederlands en Engels). Pas daar ook
+`LEGAL_UPDATED` aan als je ze wijzigt.
+
+## Beheer
+
+De app heeft geen eigen server. Een paar dingen doe je daarom zelf als beheerder, in de
+Firebase-console (Firestore Database) en het Cloudinary-dashboard. Daar gelden de
+beveiligingsregels niet: je kunt alles zien en verwijderen.
+
+### Meldingen afhandelen
+
+Gemelde ontwerpen, foto's en gebruikers komen in de collectie **`reports`**:
+
+| veld | betekenis |
+| --- | --- |
+| `type` | `design` (ontwerp), `make` (foto van een gemaakte amigurumi) of `user` |
+| `targetId` | id in `amigurumi`, `makes`, of de uid van de gebruiker |
+| `targetUserId` | uid van wie de inhoud is |
+| `reason`, `details` | reden en toelichting van de melder |
+| `reporterUid`, `createdAt` | wie meldde en wanneer |
+
+Kijk minstens dagelijks (in de voorwaarden staat "in de regel binnen 24 uur"). Bij een terechte
+melding: verwijder het document in `amigurumi` (met de bijbehorende `shapes`) of `makes`, en de
+foto in Cloudinary. Bij herhaalde overtredingen: zet het account uit in Authentication
+(Disable account). Verwijder de melding als hij is afgehandeld; meldingen worden hooguit een
+jaar bewaard (zie de privacyverklaring).
+
+### Foto's na het verwijderen van een account
+
+Als iemand een account verwijdert, haalt de app alle gegevens uit Firestore, maar de app kan
+de fotobestanden bij Cloudinary niet zelf verwijderen. De adressen komen daarom in de
+collectie **`photoDeletions`**. Verwijder die foto's in Cloudinary (Media Library, zoek op de
+bestandsnaam uit het adres) en daarna het document. Doe dat binnen 30 dagen; dat staat in de
+privacyverklaring.
+
+### Cloudinary afschermen
+
+Uploaden gaat met de unsigned upload preset `Stitchify` (zie `src/uploadImage.ts`). Die is
+openbaar, dus beperk in Cloudinary (Settings → Upload → Upload presets → Stitchify) wat ermee
+kan:
+
+- **Allowed formats:** `jpg, jpeg, png, webp, heic`
+- **Max file size:** bijvoorbeeld 10 MB
+- **Incoming transformation:** `c_limit,w_2000,h_2000` (grotere foto's worden verkleind)
+- **Folder:** `stitchify` en **Overwrite** uit, **Unique filename** aan
+- Zet een **usage alert** aan (Settings → Account), zodat je merkt als er ineens veel wordt
+  geüpload.
+
+Volledig dichtzetten (alleen uploads vanuit de app) kan pas met een eigen server
+(Firebase Cloud Functions, Blaze-abonnement), die uploads ondertekent.
