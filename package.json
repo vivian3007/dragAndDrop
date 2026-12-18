@@ -13,7 +13,7 @@
     "android": "npm run cap:sync && npx cap run android",
     "test": "vitest run",
     "emulators": "npx -y firebase-tools@15.29.0 emulators:start --only firestore,auth --project demo-stitchify",
-    "test:emulator": "node scripts/emulator-tests/migration.test.mjs && node scripts/emulator-tests/firestore-rules.test.mjs && node scripts/emulator-tests/search-fields.test.mjs"
+    "test:emulator": "node scripts/emulator-tests/migration.test.mjs && node scripts/emulator-tests/firestore-rules.test.mjs && node scripts/emulator-tests/search-fields.test.mjs && node scripts/emulator-tests/design-counts.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",

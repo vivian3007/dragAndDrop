@@ -22,6 +22,7 @@ const outline = (shape: Shape) => {
 
 export const star = flatMotif({
     type: "Star",
+    premium: true,
     outline,
     worked: "rounds",
     pattern: (shape, weight, rowHeights, intersections, t) => generateStarPattern(shape, weight, rowHeights, intersections, t),

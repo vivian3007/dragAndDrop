@@ -17,5 +17,6 @@ const PROFILE = normalizeProfile(
 
 export const openPeanut: ShapeDefinition = {
     ...profileShape({ type: "OpenPeanut", profile: () => PROFILE, centerY: 0.33, finishKey: "pattern.stuffOpening" }),
+    premium: true,
     dropDefaults: ({ width }) => ({ height: width * 1.55 }),
 };

@@ -9,8 +9,9 @@ import { PALETTE_GROUPS } from "./shapeTypes";
 import { hasShapeIcon, shapeDefinition } from "./shapes/registry";
 import ShapeIcon from "./ShapeIcon";
 import { snapIfTouching } from "./geometry/attach";
-import {setDoc, doc} from "firebase/firestore";
-import {db} from "../firebase-config.js";
+import { LockOutlined } from "@mui/icons-material";
+import { usePremium } from "./premium/PremiumProvider";
+import { isPremiumShape } from "./shapeTypes";
 
 
 // Muis of vinger, als React-event of als gewoon DOM-event (de window-listeners hieronder).
@@ -35,10 +36,12 @@ type PendingTouch = { type: string; x: number; y: number; width: number; height:
 // `layout`: "sidebar" is de kolom naast het canvas (laptop, tablet liggend), "strip" de
 // horizontale strook onder het canvas op een telefoon. In de strook pakt een vinger een vorm
 // pas op als hij omhoog beweegt (naar het canvas); opzij vegen scrollt alleen de strook.
-function Shapebar({ amigurumiId, shapes, setDroppedShapes, setActiveId, threeJsContainerRef, dragging, setDragging, camera, layout = "sidebar" }: {
+function Shapebar({ amigurumiId, shapes, setDroppedShapes, persistNewShape, setActiveId, threeJsContainerRef, dragging, setDragging, camera, layout = "sidebar" }: {
     amigurumiId: string;
     shapes: Shape[];
     setDroppedShapes: SetState<Shape[]>;
+    // Slaat een nieuwe vorm op; een premium-vorm zonder premium blijft lokaal (useEditorState).
+    persistNewShape: (shape: Shape & { amigurumi_id: string }) => Promise<boolean>;
     setActiveId: SetState<string | null>;
     threeJsContainerRef: React.RefObject<HTMLElement | null>;
     dragging: boolean;
@@ -48,6 +51,7 @@ function Shapebar({ amigurumiId, shapes, setDroppedShapes, setActiveId, threeJsC
 }) {
 
     const t = useT();
+    const { isPremium } = usePremium();
     const [position, setPosition] = useState({ x: 0, y: 0 });
     const [currentShape, setCurrentShape] = useState<string | null>(null);
     const dragItemRef = useRef<HTMLDivElement | null>(null);
@@ -187,8 +191,7 @@ function Shapebar({ amigurumiId, shapes, setDroppedShapes, setActiveId, threeJsC
         setActiveId(placed.id);
 
         try {
-            const { id, ...shapeData } = placed;
-            await setDoc(doc(db, "shapes", id), shapeData);
+            await persistNewShape({ ...placed, amigurumi_id: amigurumiId });
         } catch (error) {
             console.error("Fout bij opslaan van nieuwe vorm:", error);
             toast.error(t("errors.saveShape", { message: String(error) }));
@@ -256,6 +259,11 @@ function Shapebar({ amigurumiId, shapes, setDroppedShapes, setActiveId, threeJsC
                         >
                             <ShapeIcon type={type} />
                         </div>
+                        {!isPremium && isPremiumShape(type) && (
+                            <span className="palette-lock" title={t("premium.shapeLocked")} aria-label={t("premium.shapeLocked")}>
+                                <LockOutlined />
+                            </span>
+                        )}
                         </div>
                         <span className="palette-label">{t(`shapes.${type}`)}</span>
                     </div>

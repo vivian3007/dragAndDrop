@@ -76,6 +76,9 @@ export interface ShapeDefinition {
     category: ShapeCategory;
     // In de vormenbalk? (De oude Arm niet meer: die is een halve bol met buis geworden.)
     inPalette: boolean;
+    // Alleen met premium op te slaan (zonder premium wel uit te proberen in de editor). Moet
+    // overeenkomen met basicShape() in firestore.rules; shapeTypes.test.ts controleert dat.
+    premium?: boolean;
     space: ShapeSpace;
     attach: AttachMode;
     // Van waaruit het oppervlak gezocht wordt bij aansluiten (eigen ruimte, op de y-as).

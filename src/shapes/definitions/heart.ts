@@ -17,6 +17,7 @@ const OUTLINE = normalizeOutline(
 
 export const heart = flatMotif({
     type: "Heart",
+    premium: true,
     outline: () => OUTLINE,
     worked: "rows",
     pattern: (shape, weight, rowHeights, intersections, t) => generateHeartPattern(shape, weight, rowHeights, intersections, t),

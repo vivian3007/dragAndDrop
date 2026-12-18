@@ -17,6 +17,7 @@ const OUTLINE = normalizeOutline([
 
 export const leaf = flatMotif({
     type: "Leaf",
+    premium: true,
     outline: () => OUTLINE,
     worked: "chain",
     pattern: (shape, weight, rowHeights, intersections, t) => generateLeafPattern(shape, OUTLINE, weight, rowHeights, intersections, t),

@@ -10,7 +10,7 @@ export const LEGAL_CONTACT = {
     email: 'vivian.vlaanderen@gmail.com',
 };
 
-export const LEGAL_UPDATED = '2026-12-02';
+export const LEGAL_UPDATED = '2026-12-18';
 
 export type LegalSection = { heading: string; blocks: (string | string[])[] };
 export type LegalDocument = { title: string; intro: string; sections: LegalSection[] };
@@ -35,6 +35,7 @@ const nl: { privacy: LegalDocument; terms: LegalDocument } = {
                         'Account: je e-mailadres, je wachtwoord (versleuteld opgeslagen door Firebase Authentication; wij kunnen het niet inzien), je gebruikersnaam en de datum waarop je je account aanmaakte.',
                         "Wat je maakt: je ontwerpen (naam, tags, notities, vormen, kleuren en garen), foto's die je toevoegt aan een ontwerp of als gemaakte amigurumi, en de tekst bij die foto's.",
                         'Favorieten: welke ontwerpen jij favoriet hebt gemaakt. Dat is privé; anderen zien alleen hoe vaak een ontwerp favoriet is.',
+                        'Gratis of premium: of je premium hebt (en tot wanneer), en hoeveel eigen ontwerpen je hebt. Dat is privé; alleen jij ziet het.',
                         'Volgen en blokkeren: wie jij volgt en wie jou volgt, en wie je geblokkeerd hebt (dat laatste is privé).',
                         'Meldingen: als je inhoud meldt, bewaren we de melding met je account erbij, zodat we hem kunnen afhandelen.',
                         'Technische gegevens: bij inloggen en gebruik verwerkt Firebase onder meer je IP-adres en gegevens over je apparaat en browser, voor de werking en beveiliging van de dienst.',
@@ -204,6 +205,7 @@ const en: { privacy: LegalDocument; terms: LegalDocument } = {
                         'Account: your email address, your password (stored encrypted by Firebase Authentication; we cannot see it), your username and the date you created your account.',
                         'What you make: your designs (name, tags, notes, shapes, colours and yarn), photos you add to a design or as a finished amigurumi, and the text with those photos.',
                         'Favourites: which designs you favourited. This is private; others only see how often a design was favourited.',
+                        'Free or premium: whether you have premium (and until when), and how many designs of your own you have. This is private; only you can see it.',
                         'Following and blocking: who you follow and who follows you, and who you blocked (the latter is private).',
                         'Reports: if you report content, we keep the report together with your account so we can handle it.',
                         'Technical data: when you sign in and use the app, Firebase processes data such as your IP address and information about your device and browser, to run and secure the service.',

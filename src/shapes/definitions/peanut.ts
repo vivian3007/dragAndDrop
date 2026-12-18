@@ -24,5 +24,6 @@ const PROFILE = normalizeProfile(
 
 export const peanut: ShapeDefinition = {
     ...profileShape({ type: "Peanut", profile: () => PROFILE, centerY: 0.3 }),
+    premium: true,
     dropDefaults: ({ width }) => ({ height: width * 1.7 }),
 };

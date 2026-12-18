@@ -20,12 +20,15 @@ export function flatMotif(options: {
     extraStitches?: ShapeDefinition["extraStitches"];
     // Verhouding lengte/breedte bij het neerzetten.
     aspect?: number;
+    // Alleen met premium (zie ShapeDefinition.premium).
+    premium?: boolean;
 }): ShapeDefinition {
     const { outline } = options;
     return {
         type: options.type,
         category: "flat",
         inPalette: true,
+        premium: options.premium,
         space: "solid",
         attach: "applique",
         centerY: 0.5,

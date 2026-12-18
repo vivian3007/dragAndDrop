@@ -9,6 +9,7 @@ import { AuthProvider } from "./auth/AuthProvider";
 import { FavoritesProvider } from "./favorites/FavoritesProvider";
 import { FollowingProvider } from "./follows/FollowingProvider";
 import { BlockedProvider } from "./moderation/BlockedProvider";
+import { PremiumProvider } from "./premium/PremiumProvider";
 
 const container = document.getElementById("root");
 const root = createRoot(container!);
@@ -19,9 +20,11 @@ root.render(
                 <FavoritesProvider>
                     <FollowingProvider>
                         <BlockedProvider>
-                            <BrowserRouter>
-                                <App />
-                            </BrowserRouter>
+                            <PremiumProvider>
+                                <BrowserRouter>
+                                    <App />
+                                </BrowserRouter>
+                            </PremiumProvider>
                         </BlockedProvider>
                     </FollowingProvider>
                 </FavoritesProvider>

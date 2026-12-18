@@ -25,5 +25,6 @@ const PROFILE = normalizeProfile([...BOTTOM, ...SIDE.slice(1)]);
 
 export const bottle: ShapeDefinition = {
     ...profileShape({ type: "Bottle", profile: () => PROFILE, centerY: 0.4 }),
+    premium: true,
     dropDefaults: ({ width }) => ({ height: width * 1.5 }),
 };

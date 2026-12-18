@@ -28,12 +28,13 @@ import {
     Favorite,
     FavoriteBorder,
     FlagOutlined,
+    LockOutlined,
     MoreHoriz,
     NotesOutlined,
     ViewInArOutlined,
     VisibilityOutlined,
 } from '@mui/icons-material';
-import { collection, deleteDoc, doc, getCountFromServer, getDoc, getDocs, onSnapshot, query, where, limit } from 'firebase/firestore';
+import { collection, doc, getCountFromServer, getDoc, getDocs, onSnapshot, query, where, limit } from 'firebase/firestore';
 import { db } from '../firebase-config.js';
 import { useAuth } from './auth/AuthProvider';
 import AppDialog from './AppDialog.tsx';
@@ -52,6 +53,10 @@ import { useFavorites } from './favorites/FavoritesProvider';
 import { timestampDate } from './timestamps.ts';
 import ReportDialog, { ReportTarget } from './moderation/ReportDialog.tsx';
 import { useBlocked } from './moderation/BlockedProvider.tsx';
+import { deleteDesign } from './designs/designWrites';
+import { usePremium } from './premium/PremiumProvider';
+import PremiumDialog, { PremiumReason } from './premium/PremiumDialog';
+import { isPremiumShape } from './shapeTypes';
 
 type DetailTab = 'about' | 'yarn' | 'makes' | 'copies';
 
@@ -103,6 +108,16 @@ const PatternDetail = ({
     const { block } = useBlocked();
     const [editOpen, setEditOpen] = useState(false);
     const [copyOpen, setCopyOpen] = useState(false);
+    const [premiumReason, setPremiumReason] = useState<PremiumReason | null>(null);
+    const { isPremium, canCreateDesign } = usePremium();
+    // Zonder premium kun je niet kopiëren boven het maximum aantal ontwerpen, en geen ontwerp
+    // met premium-vormen (firestore.rules weigert dat ook): dan uitleg over premium.
+    const needsPremiumForCopy = !isPremium && !!shapes?.some((shape) => isPremiumShape(shape.type));
+    const openCopy = useCallback(() => {
+        if (!canCreateDesign) setPremiumReason('limit');
+        else if (needsPremiumForCopy) setPremiumReason('copy');
+        else setCopyOpen(true);
+    }, [canCreateDesign, needsPremiumForCopy]);
 
     useEffect(() => {
         setAmigurumi(amigurumiProp);
@@ -234,7 +249,7 @@ const PatternDetail = ({
         setEditMenuAnchor(null);
         if (!window.confirm(t('patterns.deleteConfirm', { name: amigurumi.name }))) return;
         try {
-            await deleteDoc(doc(db, 'amigurumi', amigurumi.id));
+            await deleteDesign(amigurumi);
             toast.success(t('detail.deleted', { name: amigurumi.name }));
             onClose();
         } catch (error) {
@@ -332,7 +347,7 @@ const PatternDetail = ({
                             </Button>
 
                             {isOwner ? null : isLoggedIn && amigurumi.allowCopy !== false ? (
-                                <Button variant="outlined" startIcon={<ContentCopy />} onClick={() => setCopyOpen(true)} sx={outlinedButtonSx}>
+                                <Button variant="outlined" startIcon={needsPremiumForCopy ? <LockOutlined /> : <ContentCopy />} onClick={openCopy} sx={outlinedButtonSx}>
                                     {t('detail.useAsTemplate')}
                                 </Button>
                             ) : isLoggedIn ? (
@@ -372,7 +387,7 @@ const PatternDetail = ({
                                         open={Boolean(editMenuAnchor)}
                                         onClose={() => setEditMenuAnchor(null)}
                                     >
-                                        <MenuItem onClick={() => { setEditMenuAnchor(null); setCopyOpen(true); }}>
+                                        <MenuItem onClick={() => { setEditMenuAnchor(null); openCopy(); }}>
                                             <ListItemIcon><ContentCopy fontSize="small" /></ListItemIcon>
                                             {t('detail.duplicate')}
                                         </MenuItem>
@@ -575,6 +590,7 @@ const PatternDetail = ({
                 onClose={() => setCopyOpen(false)}
                 copySource={amigurumi}
             />
+            <PremiumDialog reason={premiumReason} onClose={() => setPremiumReason(null)} />
         </AppDialog>
     );
 };

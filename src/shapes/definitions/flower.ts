@@ -13,6 +13,7 @@ const outline = (shape: Shape) => {
 
 export const flower = flatMotif({
     type: "Flower",
+    premium: true,
     outline,
     worked: "rounds",
     pattern: (shape, weight, rowHeights, intersections, t) => generateFlowerPattern(shape, weight, rowHeights, intersections, t),

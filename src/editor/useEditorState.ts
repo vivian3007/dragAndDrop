@@ -5,6 +5,9 @@ import type * as THREE from "three";
 import { db } from "../../firebase-config.js";
 import { useT } from "../i18n/LanguageProvider";
 import { EMPTY_YARN, SetView, TransformMode } from "./types";
+import { usePremium } from "../premium/PremiumProvider";
+import { isPremiumShape } from "../shapeTypes";
+import { saveShapeDoc } from "../shapeDocs";
 
 // Hoe lang na de laatste wijziging een vorm naar Firestore gaat: slepen of een slider vuurt
 // tientallen updates per seconde af, die hoeven niet allemaal naar de server.
@@ -30,10 +33,19 @@ export function useEditorState(amigurumiId: string) {
     const [transformMode, setTransformMode] = useState<TransformMode>("translate");
     const [showGrid, setShowGrid] = useState(false);
 
+    // Premium-vormen die je zonder premium uitprobeert: alleen hier in de editor (en op de
+    // patroonpagina vanuit de editor), nooit in Firestore — firestore.rules zou ze toch weigeren.
+    // Na verlaten of herladen zijn ze weg.
+    const { isPremium } = usePremium();
+    const isPremiumRef = useRef(isPremium);
+    isPremiumRef.current = isPremium;
+    const localOnlyRef = useRef<Set<string>>(new Set());
+
     useEffect(() => {
         let cancelled = false;
         setLoading(true);
         setActiveId(null);
+        localOnlyRef.current = new Set();
         (async () => {
             const [designSnap, shapesSnap] = await Promise.all([
                 getDoc(doc(db, "amigurumi", amigurumiId)),
@@ -60,7 +72,19 @@ export function useEditorState(amigurumiId: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [amigurumiId]);
 
+    // Een nieuwe vorm opslaan (neerzetten, spiegelen, terugzetten met ongedaan maken). Een
+    // premium-vorm zonder premium blijft alleen lokaal; dan `false`.
+    const persistNewShape = useCallback(async (shape: Shape & { amigurumi_id: string }) => {
+        if (!isPremiumRef.current && isPremiumShape(shape.type)) {
+            localOnlyRef.current.add(shape.id);
+            return false;
+        }
+        await saveShapeDoc(shape);
+        return true;
+    }, []);
+
     const persistShapeUpdate = useCallback(async (updatedShape: Shape) => {
+        if (localOnlyRef.current.has(updatedShape.id)) return;
         try {
             await updateDoc(doc(db, "shapes", updatedShape.id), {
                 name: updatedShape.name,
@@ -135,6 +159,7 @@ export function useEditorState(amigurumiId: string) {
             clearTimeout(pending.timer);
             delete pendingRef.current[id];
         }
+        if (localOnlyRef.current.has(id)) return;
         try {
             await deleteDoc(doc(db, "shapes", id));
         } catch (error) {
@@ -153,6 +178,7 @@ export function useEditorState(amigurumiId: string) {
     }, []);
 
     const activeShape = droppedShapes.find((shape) => shape.id === activeId);
+    const unsavedPremiumShapes = droppedShapes.filter((shape) => localOnlyRef.current.has(shape.id)).length;
 
     return {
         loading,
@@ -178,5 +204,7 @@ export function useEditorState(amigurumiId: string) {
         setShowGrid,
         handleUpdateShape,
         handleDeleteShape,
+        persistNewShape,
+        unsavedPremiumShapes,
     };
 }

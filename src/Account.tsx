@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import LanguageSelect from './i18n/LanguageSelect';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Button, Chip, CircularProgress, DialogContent, IconButton, InputAdornment, TextField, Typography } from '@mui/material';
-import { ArrowBack, CheckCircle, ErrorOutline, GavelOutlined, LockOutlined, LockReset, Logout, PersonOutline, SaveOutlined, Visibility, VisibilityOff } from '@mui/icons-material';
+import { ArrowBack, CheckCircle, ErrorOutline, GavelOutlined, WorkspacePremiumOutlined, LockOutlined, LockReset, Logout, PersonOutline, SaveOutlined, Visibility, VisibilityOff } from '@mui/icons-material';
 import { EmailAuthProvider, reauthenticateWithCredential, sendEmailVerification, updatePassword } from 'firebase/auth';
 import { toast } from 'react-toastify';
 import { logOut, useAuth } from './auth/AuthProvider';
@@ -15,12 +15,15 @@ import UsernameField, { UsernameStatus } from './users/UsernameField';
 import { useT } from './i18n/LanguageProvider';
 import BlockedUsersSection from './account/BlockedUsersSection';
 import DeleteAccountSection from './account/DeleteAccountSection';
+import { usePremium } from './premium/PremiumProvider';
+import { FREE_DESIGN_LIMIT } from './premium/limits';
 
 // Accountpagina: alleen bereikbaar via RequireAuth, dus `user` is hier altijd gezet.
 const Account = () => {
     const { user, refreshUser, username, setUsername } = useAuth();
     const navigate = useNavigate();
     const t = useT();
+    const premium = usePremium();
 
     const [newUsername, setNewUsername] = useState(username ?? '');
     const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>('idle');
@@ -229,6 +232,18 @@ const Account = () => {
                     sx={{ alignSelf: 'flex-start', mt: 2 }}
                 >
                     {t('account.changePassword')}
+                </Button>
+            </section>
+
+            <section className="account-section">
+                <h2><WorkspacePremiumOutlined aria-hidden="true" />{t('premium.account.title')}</h2>
+                <p className="account-note">
+                    {premium.isPremium
+                        ? t(premium.source === 'tester' ? 'premium.status.tester' : 'premium.status.premium')
+                        : t('premium.usage', { count: premium.designCount, limit: FREE_DESIGN_LIMIT })}
+                </p>
+                <Button component={Link} to="/premium" variant="outlined" sx={{ alignSelf: 'flex-start', mt: 2 }}>
+                    {t(premium.isPremium ? 'premium.account.view' : 'premium.account.more')}
                 </Button>
             </section>
 

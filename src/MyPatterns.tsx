@@ -8,7 +8,7 @@ import NewPatternButton from './NewPatternButton.tsx';
 import PatternBrowser from './PatternBrowser.tsx';
 import { useT } from './i18n/LanguageProvider';
 
-const newPatternAction = <NewPatternButton />;
+const newPatternAction = <NewPatternButton showUsage />;
 
 // Je eigen ontwerpen, met de knop om een nieuw patroon te beginnen.
 const MyPatterns = () => {

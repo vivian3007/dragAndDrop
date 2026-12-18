@@ -3257,3 +3257,142 @@ h1, h2, h3, h4, h5, h6 {
     border: 1px solid var(--color-accent-soft-hover);
     box-shadow: 0 8px 24px rgba(var(--shadow-color), 0.14);
 }
+
+/* ---- Gratis en premium (src/premium/) ---- */
+
+.premium-benefits,
+.premium-free-list {
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+    line-height: 1.5;
+}
+
+.premium-benefits li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.premium-benefits .MuiSvgIcon-root {
+    flex-shrink: 0;
+    color: var(--color-secondary);
+}
+
+.premium-free-list li {
+    margin-bottom: 6px;
+    padding-left: 18px;
+    position: relative;
+}
+
+.premium-free-list li::before {
+    content: "•";
+    position: absolute;
+    left: 4px;
+    color: var(--color-secondary);
+}
+
+.premium-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.premium-status .MuiChip-root {
+    align-self: flex-start;
+}
+
+.premium-shapes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+    gap: 12px;
+    margin: 8px 0 16px;
+}
+
+.premium-shape {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-align: center;
+}
+
+.premium-shape-icon {
+    width: 44px;
+    height: 44px;
+    color: var(--color-text);
+}
+
+.premium-soon {
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: var(--radius-md);
+    background-color: var(--color-accent-soft);
+}
+
+/* "2 van 3 gratis patronen gebruikt" naast de knop Nieuw patroon. */
+.design-usage {
+    flex: 0 1 auto;
+    min-width: 0;
+    align-self: center;
+    margin-right: 8px;
+    font-size: var(--fs-sm);
+    opacity: 0.8;
+    text-align: right;
+}
+
+/* De knop zelf blijft op één regel; op een smal scherm loopt het label door naar een tweede. */
+.design-usage + .MuiButton-root {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* Slotje bij een premium-vorm in de vormenbalk (slepen en uitproberen mag wel). */
+.palette-item {
+    position: relative;
+}
+
+.palette-lock {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: var(--color-secondary);
+    color: var(--color-surface);
+    pointer-events: none;
+}
+
+.palette-lock .MuiSvgIcon-root {
+    font-size: 13px;
+}
+
+/* Over het canvas, linksboven (onderin en rechtsboven zit de werkbalk). */
+.premium-try-banner {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 80px);
+    padding: 6px 8px 6px 12px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-bg-card);
+    box-shadow: var(--shadow-card);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+}
+
+.premium-try-banner > .MuiSvgIcon-root {
+    color: var(--color-secondary);
+}

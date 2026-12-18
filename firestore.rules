@@ -157,6 +157,77 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // --- Gratis en premium ---------------------------------------------------------------
+    // Premium: entitlements/{uid} met premium == true en eventueel een einddatum `until`.
+    // Alleen de beheerder zet dat document (in de console; later ook RevenueCat), de app nooit.
+    function entitlementPath(uid) {
+      return /databases/$(database)/documents/entitlements/$(uid);
+    }
+
+    function isPremium() {
+      return exists(entitlementPath(myUid()))
+        && get(entitlementPath(myUid())).data.get('premium', false) == true
+        && (get(entitlementPath(myUid())).data.get('until', null) == null
+            || get(entitlementPath(myUid())).data.until > request.time);
+    }
+
+    // Zonder premium maximaal zoveel eigen ontwerpen (zelfde als src/premium/limits.ts).
+    function freeDesignLimit() {
+      return 3;
+    }
+
+    // Vormen die iedereen mag opslaan; de rest is premium. Zelfde lijst als de vormdefinities
+    // zonder `premium` (src/shapes/definitions/); shapeTypes.test.ts controleert dat.
+    function basicShape(type) {
+      return type in ['Sphere', 'OpenSphere', 'Arm', 'Cylinder', 'Tube', 'Cone', 'Dome', 'Disc', 'Oval', 'Eye', 'Embroidery'];
+    }
+
+    // Teller van je eigen ontwerpen: usage/{uid}.designs, vóór en ná deze batch (ontbreekt = 0).
+    function usagePath(uid) {
+      return /databases/$(database)/documents/usage/$(uid);
+    }
+
+    function designsBefore() {
+      return exists(usagePath(myUid())) ? get(usagePath(myUid())).data.get('designs', 0) : 0;
+    }
+
+    function designsAfter() {
+      return existsAfter(usagePath(myUid())) ? getAfter(usagePath(myUid())).data.get('designs', 0) : 0;
+    }
+
+    // De teller wijst na deze batch naar dít ontwerp: zo telt elk ontwerp apart (twee ontwerpen
+    // in één batch met maar één keer +1 gaat niet).
+    function usageNamesDesign(amigurumiId) {
+      return existsAfter(usagePath(myUid()))
+        && getAfter(usagePath(myUid())).data.get('lastDesignId', null) == amigurumiId;
+    }
+
+    // De teller van je eigen ontwerpen. Verandert alleen samen met een ontwerp, in dezelfde
+    // batch: +1 als het ontwerp `lastDesignId` nu van jou ontstaat, -1 als het nu verdwijnt
+    // (net als favoriteCount bij favorieten). Weghalen alleen op 0 (account verwijderen).
+    match /usage/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['designs', 'lastDesignId'])
+        && request.resource.data.designs is int && request.resource.data.designs >= 0
+        && request.resource.data.lastDesignId is string
+        && ((request.resource.data.designs == designsBefore() + 1
+              && !exists(designPath(request.resource.data.lastDesignId))
+              && existsAfter(designPath(request.resource.data.lastDesignId))
+              && getAfter(designPath(request.resource.data.lastDesignId)).data.user_id == uid)
+          || (request.resource.data.designs == designsBefore() - 1
+              && exists(designPath(request.resource.data.lastDesignId))
+              && get(designPath(request.resource.data.lastDesignId)).data.user_id == uid
+              && !existsAfter(designPath(request.resource.data.lastDesignId))));
+      allow delete: if signedIn() && request.auth.uid == uid && resource.data.get('designs', 0) == 0;
+    }
+
+    // Premium-status: alleen je eigen document lezen, nooit schrijven vanuit de app.
+    match /entitlements/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
     // Ontwerpen: iedereen die is ingelogd mag ze bekijken (Home, profielen, kopiëren).
     // Alleen de eigenaar mag ze wijzigen of verwijderen — maar de teller `favoriteCount` mag
     // ook de eigenaar niet zelf aanpassen. Die verandert alleen samen met een favoriet (zie
@@ -166,8 +237,13 @@ service cloud.firestore {
       allow read: if signedIn();
       // Een kopie (copiedFromId gezet) mag alleen als de maker van het origineel kopiëren
       // toestaat (allowCopy ontbreekt of is true), of als het je eigen ontwerp is.
+      // Elk nieuw ontwerp (ook een kopie) telt mee: de teller gaat in dezelfde batch 1 omhoog,
+      // en zonder premium tot hooguit freeDesignLimit().
       allow create: if signedIn() && request.resource.data.user_id == myUid()
         && request.resource.data.get('favoriteCount', 0) == 0
+        && designsAfter() == designsBefore() + 1
+        && usageNamesDesign(amigurumiId)
+        && (designsAfter() <= freeDesignLimit() || isPremium())
         && (request.resource.data.get('copiedFromId', null) == null
           || get(designPath(request.resource.data.copiedFromId)).data.get('allowCopy', true) == true
           || get(designPath(request.resource.data.copiedFromId)).data.user_id == myUid());
@@ -183,15 +259,22 @@ service cloud.firestore {
                 && exists(favoritePath(myUid(), amigurumiId))
                 && !existsAfter(favoritePath(myUid(), amigurumiId)))))
       );
-      allow delete: if signedIn() && resource.data.user_id == myUid();
+      // Verwijderen: de teller gaat in dezelfde batch precies 1 omlaag (één ontwerp per batch).
+      allow delete: if signedIn() && resource.data.user_id == myUid()
+        && designsAfter() == designsBefore() - 1
+        && usageNamesDesign(amigurumiId);
     }
 
     // Vormen horen bij een ontwerp; alleen de eigenaar van dat ontwerp mag ze aanpassen.
+    // Een premium-vorm toevoegen (ook via een kopie) kan alleen met premium. Een vorm die er al
+    // is blijft bewerkbaar (ook na het stoppen met premium), maar z'n type verandert niet.
     match /shapes/{shapeId} {
       allow read: if signedIn();
-      allow create: if signedIn() && ownsAmigurumiAfter(request.resource.data.amigurumi_id);
+      allow create: if signedIn() && ownsAmigurumiAfter(request.resource.data.amigurumi_id)
+        && (basicShape(request.resource.data.get('type', null)) || isPremium());
       allow update: if signedIn() && ownsAmigurumi(resource.data.amigurumi_id)
-        && request.resource.data.amigurumi_id == resource.data.amigurumi_id;
+        && request.resource.data.amigurumi_id == resource.data.amigurumi_id
+        && request.resource.data.get('type', null) == resource.data.get('type', null);
       allow delete: if signedIn() && ownsAmigurumi(resource.data.amigurumi_id);
     }
 

@@ -3,6 +3,7 @@ import {
     collection, doc, DocumentReference, getDoc, getDocs, increment, query, serverTimestamp, where, writeBatch,
 } from 'firebase/firestore';
 import { db } from '../../firebase-config.js';
+import { deleteDesign } from '../designs/designWrites';
 
 // Firestore staat hooguit 500 schrijfacties per batch toe; we blijven er ruim onder.
 const BATCH_LIMIT = 400;
@@ -23,7 +24,7 @@ const isUploadedPhoto = (url: unknown): url is string => typeof url === 'string'
 //  1. opnieuw inloggen met het wachtwoord (Firebase eist een recente login, en zo kan niemand
 //     op een onbewaakte computer je account weggooien);
 //  2. favorieten (met de teller op het ontwerp), volgrelaties (beide kanten) en blokkeringen;
-//  3. je foto's van gemaakte amigurumi, je ontwerpen met hun vormen, en je garen;
+//  3. je foto's van gemaakte amigurumi, je ontwerpen met hun vormen (en de teller), en je garen;
 //  4. de adressen van je foto's bij Cloudinary in `photoDeletions`, zodat de beheerder ze
 //     daar kan weghalen (de app kan dat niet zelf, zie README);
 //  5. je gebruikersnaam en gebruikersdocument, en als laatste het account zelf.
@@ -69,14 +70,13 @@ export async function deleteAccount(user: User, password: string, username: stri
     makes.docs.forEach((d) => isUploadedPhoto(d.data().imageUrl) && imageUrls.push(d.data().imageUrl));
     await deleteRefs(makes.docs.map((d) => d.ref));
 
-    // Ontwerpen: eerst de vormen (de regels kijken of het ontwerp van jou is), dan het ontwerp.
+    // Ontwerpen: één voor één, met hun vormen en de teller van je ontwerpen (de regels willen
+    // per ontwerp precies -1). Daarna de teller zelf, die dan op 0 staat.
     const designs = await getDocs(query(collection(db, 'amigurumi'), where('user_id', '==', uid)));
     designs.docs.forEach((d) => isUploadedPhoto(d.data().imageUrl) && imageUrls.push(d.data().imageUrl));
-    const shapeSnapshots = await Promise.all(
-        designs.docs.map((d) => getDocs(query(collection(db, 'shapes'), where('amigurumi_id', '==', d.id))))
-    );
-    await deleteRefs(shapeSnapshots.flatMap((snapshot) => snapshot.docs.map((d) => d.ref)));
-    await deleteRefs(designs.docs.map((d) => d.ref));
+    for (const design of designs.docs) await deleteDesign({ id: design.id, user_id: uid });
+    const usage = await getDoc(doc(db, 'usage', uid));
+    if (usage.exists()) await deleteRefs([usage.ref]);
 
     const yarn = await getDocs(query(collection(db, 'yarn'), where('user_id', '==', uid)));
     await deleteRefs(yarn.docs.map((d) => d.ref));

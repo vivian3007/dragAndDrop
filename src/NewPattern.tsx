@@ -2,11 +2,12 @@ import { v4 as uuidv4 } from "uuid";
 import React, { useEffect, useState } from 'react';
 import { Typography, CircularProgress, TextField, Button, Chip, Box, DialogContent, FormControlLabel, Switch } from '@mui/material';
 import { Add, SaveOutlined } from '@mui/icons-material';
-import { setDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { updateDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { createDesign } from './designs/designWrites';
 import { db } from '../firebase-config.js';
 import { useAuth } from './auth/AuthProvider';
 import { useUsernameForUid } from './users/usernames';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import AppDialog from './AppDialog.tsx';
 import ImageDropzone from './ImageDropzone.tsx';
 import { uploadPatternImage } from './uploadImage.ts';
@@ -170,8 +171,8 @@ const NewPattern = ({
                     return;
                 }
 
-                // Save to Firestore with the UUID as the document ID
-                await setDoc(doc(db, 'amigurumi', amigurumiId), amigurumiData);
+                // Ontwerp en de teller van je eigen ontwerpen samen (zie designs/designWrites.ts).
+                await createDesign(amigurumiData);
 
                 onClose();
 
@@ -185,7 +186,10 @@ const NewPattern = ({
             }
         } catch (err) {
             console.error('Fout bij het opslaan van patroon:', err);
-            setError('newPattern.error.saveFailed');
+            // Nieuw ontwerp of kopie geweigerd: bijna altijd de gratis limiet of premium-vormen
+            // (firestore.rules), zelden iets anders.
+            const denied = !isEditing && (err as { code?: string })?.code === 'permission-denied';
+            setError(denied ? 'newPattern.error.premium' : 'newPattern.error.saveFailed');
         } finally {
             setLoading(false);
         }
@@ -280,6 +284,9 @@ const NewPattern = ({
                             {error && (
                                 <Typography color="error" sx={{ mt: 2 }}>
                                     {t(error)}
+                                    {error === 'newPattern.error.premium' && (
+                                        <> <Link to="/premium" onClick={onClose}>{t('premium.dialog.more')}</Link></>
+                                    )}
                                 </Typography>
                             )}
                             <Button

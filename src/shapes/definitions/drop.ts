@@ -14,5 +14,6 @@ const PROFILE = normalizeProfile(
 
 export const drop: ShapeDefinition = {
     ...profileShape({ type: "Drop", profile: () => PROFILE, centerY: 0.4 }),
+    premium: true,
     dropDefaults: ({ width }) => ({ height: width * 1.3 }),
 };

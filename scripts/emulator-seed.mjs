@@ -5,8 +5,9 @@
 //   npm run dev:emulators                  -> http://localhost:5174
 //
 // Testaccounts (alleen in de emulator, project "demo-stitchify"):
-//   tester@test.nl / testwachtwoord123   (@tester, met het ontwerp "Testbeer")
-//   maker@test.nl  / testwachtwoord123   (@maker, met het ontwerp "Testkonijn")
+//   tester@test.nl / testwachtwoord123   (@tester, gratis: 2 van de 3 ontwerpen gebruikt)
+//   maker@test.nl  / testwachtwoord123   (@maker, premium als tester, met "Testkonijn",
+//                                         "Hartjesvos" (premium-vormen) en 30 extra ontwerpen)
 import { admin, resetEmulator } from './emulator-tests/helpers.mjs';
 import { searchFields } from '../src/searchTerms.js';
 import { demoBear, demoShapes } from './demoBear.mjs';
@@ -22,6 +23,8 @@ async function user(uid, email, username) {
     await db.doc(`usernames/${username}`).set({ uid });
 }
 
+const counts = new Map();
+
 async function design(id, ownerUid, name, tags, shapes) {
     const yarnId = `${id}-yarn`;
     await db.doc(`yarn/${yarnId}`).set({
@@ -31,6 +34,9 @@ async function design(id, ownerUid, name, tags, shapes) {
         name, tags, height: 12, yarn_id: yarnId, user_id: ownerUid, notes: null, imageUrl: null,
         createdAt: new Date(), favoriteCount: 0, ...searchFields(name, tags),
     });
+    // De teller van eigen ontwerpen (gratis/premium, zie firestore.rules).
+    counts.set(ownerUid, (counts.get(ownerUid) ?? 0) + 1);
+    await db.doc(`usage/${ownerUid}`).set({ designs: counts.get(ownerUid), lastDesignId: id });
     for (const [i, shape] of shapes.entries()) {
         await db.doc(`shapes/${id}-shape-${i}`).set({
             amigurumi_id: id, zoom: 1, rotation_x: 0, rotation_y: 0, rotation_z: 0, z: 0, zIndex: 10, ...shape,
@@ -40,6 +46,8 @@ async function design(id, ownerUid, name, tags, shapes) {
 
 await user('tester', 'tester@test.nl', 'tester');
 await user('maker', 'maker@test.nl', 'maker');
+// Maker heeft premium (zoals een tester die de beheerder in de console aanzet).
+await db.doc('entitlements/maker').set({ premium: true, source: 'tester' });
 
 await design('testbeer', 'tester', 'Testbeer', ['Dier', 'Test'], [
     { type: 'Sphere', name: 'Hoofd', x: 0, y: 2, width: 100, height: 100, length: 100, color: '#c8a27c' },
@@ -47,6 +55,13 @@ await design('testbeer', 'tester', 'Testbeer', ['Dier', 'Test'], [
 ]);
 await design('testkonijn', 'maker', 'Testkonijn', ['Dier'], [
     { type: 'Sphere', name: 'Hoofd', x: 0, y: 0, width: 90, height: 110, length: 90, color: '#eeeeee' },
+]);
+
+// Met premium-vormen: @tester kan dit bekijken, maar niet kopiëren.
+await design('hartjesvos', 'maker', 'Hartjesvos', ['Dier'], [
+    { type: 'Sphere', name: 'Hoofd', x: 0, y: 2, width: 100, height: 100, length: 100, color: '#d9773f' },
+    { type: 'Drop', name: 'Lijf', x: 0, y: -4, width: 110, height: 150, length: 110, color: '#d9773f' },
+    { type: 'Heart', name: 'Buik', x: 0, y: -4, z: 1.2, width: 50, height: 4, length: 45, rotation_x: 90, color: '#ffffff' },
 ]);
 
 await design('demobeer', 'tester', demoBear.name, demoBear.tags, demoShapes.map(({ id, ...shape }) => shape));
@@ -60,5 +75,5 @@ for (let i = 0; i < 30; i++) {
     ]);
 }
 
-console.log('Emulator gevuld: @tester (Testbeer), @maker (Testkonijn + 30 extra ontwerpen).');
+console.log('Emulator gevuld: @tester (gratis, Testbeer + Demobeer), @maker (premium, Testkonijn + Hartjesvos + 30 extra ontwerpen).');
 process.exit();

@@ -36,6 +36,7 @@ await resetEmulator();
 await adminAuth.createUser({ uid: 'alice', email: 'alice@test.nl', password: 'wachtwoord123' });
 await adminAuth.createUser({ uid: 'bob', email: 'bob@test.nl', password: 'wachtwoord123' });
 await adminAuth.createUser({ uid: 'carol', email: 'carol@test.nl', password: 'wachtwoord123' });
+await adminAuth.createUser({ uid: 'dave', email: 'dave@test.nl', password: 'wachtwoord123' });
 const seed = {
     'amigurumi/a1': { name: 'Beer van Alice', user_id: 'alice', favorite: false },
     'amigurumi/b1': { name: 'Konijn van Bob', user_id: 'bob', favorite: false },
@@ -47,6 +48,16 @@ const seed = {
     'yarn/yold': { name: 'Oud garen' },
     'users/alice': { username: 'alice' },
     'usernames/alice': { uid: 'alice' },
+    // Alice en Bob hebben premium, zodat de tests hieronder niet tegen de limiet aanlopen; de
+    // limiet zelf staat bij "Gratis en premium" (Carol gratis, Dave met verlopen premium).
+    'entitlements/alice': { premium: true, source: 'tester' },
+    'entitlements/bob': { premium: true, source: 'tester' },
+    'entitlements/dave': { premium: true, source: 'tester', until: new Date(Date.now() - 86400000) },
+    'usage/alice': { designs: 4, lastDesignId: 'c-premium' },
+    'usage/bob': { designs: 1, lastDesignId: 'b1' },
+    'amigurumi/c-premium': { name: 'Druppel van Alice', user_id: 'alice' },
+    'shapes/cp1': { amigurumi_id: 'c-premium', type: 'Sphere' },
+    'shapes/cp2': { amigurumi_id: 'c-premium', type: 'Drop' },
 };
 for (const [path, data] of Object.entries(seed)) await adminDb.doc(path).set(data);
 
@@ -54,6 +65,24 @@ const anon = await client(null);
 const bob = await client('bob@test.nl');
 const alice = await client('alice@test.nl');
 const carol = await client('carol@test.nl');
+const dave = await client('dave@test.nl');
+
+// Een nieuw ontwerp zoals de app het maakt (src/designs/designWrites.ts): ontwerp en teller
+// in één batch. `extra(batch)` voegt er nog iets aan toe (vormen bij een kopie).
+const newDesign = (who, uid, id, data, extra) => {
+    const batch = writeBatch(who.db);
+    batch.set(doc(who.db, `amigurumi/${id}`), data);
+    batch.set(doc(who.db, `usage/${uid}`), { designs: increment(1), lastDesignId: id }, { merge: true });
+    extra?.(batch);
+    return batch.commit();
+};
+// Verwijderen zoals de app het doet: ontwerp en teller (-1) in één batch.
+const removeDesign = (who, uid, id) => {
+    const batch = writeBatch(who.db);
+    batch.delete(doc(who.db, `amigurumi/${id}`));
+    batch.set(doc(who.db, `usage/${uid}`), { designs: increment(-1), lastDesignId: id }, { merge: true });
+    return batch.commit();
+};
 
 console.log('Niet ingelogd');
 await check('mag één gebruikersnaam opzoeken (beschikbaarheid bij registreren)', () => allowed(getDoc(doc(anon.db, 'usernames/alice'))));
@@ -67,14 +96,14 @@ await check('mag andermans ontwerp niet overnemen', () => denied(updateDoc(doc(b
 await check('mag het oude gedeelde favoriet-veld bij andermans ontwerp niet omzetten', () => denied(updateDoc(doc(bob.db, 'amigurumi/a1'), { favorite: true })));
 await check('mag andermans ontwerp niet verwijderen', () => denied(deleteDoc(doc(bob.db, 'amigurumi/a1'))));
 await check('mag eigen ontwerp wijzigen', () => allowed(updateDoc(doc(bob.db, 'amigurumi/b1'), { name: 'Konijn 2' })));
-await check('mag geen ontwerp op andermans naam aanmaken', () => denied(setDoc(doc(bob.db, 'amigurumi/nep'), { name: 'Nep', user_id: 'alice' })));
-await check('mag eigen ontwerp aanmaken', () => allowed(setDoc(doc(bob.db, 'amigurumi/b2'), { name: 'Nieuw', user_id: 'bob' })));
+await check('mag geen ontwerp op andermans naam aanmaken', () => denied(newDesign(bob, 'bob', 'nep', { name: 'Nep', user_id: 'alice' })));
+await check('mag eigen ontwerp aanmaken', () => allowed(newDesign(bob, 'bob', 'b2', { name: 'Nieuw', user_id: 'bob' })));
 
 console.log('\nKopiëren als template (allowCopy)');
-await check('kopie van een ontwerp zonder allowCopy-veld: mag (standaard toegestaan)', () => allowed(setDoc(doc(bob.db, 'amigurumi/k1'), { name: 'Kopie', user_id: 'bob', copiedFromId: 'a1' })));
-await check('kopie van een ontwerp met allowCopy true: mag', () => allowed(setDoc(doc(bob.db, 'amigurumi/k2'), { name: 'Kopie', user_id: 'bob', copiedFromId: 'a-copy' })));
-await check('kopie van een ontwerp met allowCopy false: geweigerd', () => denied(setDoc(doc(bob.db, 'amigurumi/k3'), { name: 'Kopie', user_id: 'bob', copiedFromId: 'a-nocopy' })));
-await check('eigen ontwerp met allowCopy false kopiëren: mag', () => allowed(setDoc(doc(alice.db, 'amigurumi/k4'), { name: 'Eigen kopie', user_id: 'alice', copiedFromId: 'a-nocopy' })));
+await check('kopie van een ontwerp zonder allowCopy-veld: mag (standaard toegestaan)', () => allowed(newDesign(bob, 'bob', 'k1', { name: 'Kopie', user_id: 'bob', copiedFromId: 'a1' })));
+await check('kopie van een ontwerp met allowCopy true: mag', () => allowed(newDesign(bob, 'bob', 'k2', { name: 'Kopie', user_id: 'bob', copiedFromId: 'a-copy' })));
+await check('kopie van een ontwerp met allowCopy false: geweigerd', () => denied(newDesign(bob, 'bob', 'k3', { name: 'Kopie', user_id: 'bob', copiedFromId: 'a-nocopy' })));
+await check('eigen ontwerp met allowCopy false kopiëren: mag', () => allowed(newDesign(alice, 'alice', 'k4', { name: 'Eigen kopie', user_id: 'alice', copiedFromId: 'a-nocopy' })));
 await check('eigenaar mag allowCopy aanzetten en uitzetten', async () => {
     await updateDoc(doc(alice.db, 'amigurumi/a-copy'), { allowCopy: false });
     await updateDoc(doc(alice.db, 'amigurumi/a-copy'), { allowCopy: true });
@@ -110,7 +139,7 @@ await check('teller met 2 tegelijk ophogen: geweigerd', () => {
 await check('dubbel favoriet (teller nog eens +1): geweigerd', () => denied(favorite(bob, 'bob', 'a1', 1)));
 await check('eigenaar mag de teller niet zelf aanpassen', () => denied(updateDoc(doc(alice.db, 'amigurumi/a1'), { favoriteCount: 99 })));
 await check('eigenaar mag naam én teller niet samen aanpassen', () => denied(updateDoc(doc(alice.db, 'amigurumi/a1'), { name: 'X', favoriteCount: 99 })));
-await check('nieuw ontwerp met een teller: geweigerd', () => denied(setDoc(doc(bob.db, 'amigurumi/nep2'), { name: 'Nep', user_id: 'bob', favoriteCount: 50 })));
+await check('nieuw ontwerp met een teller: geweigerd', () => denied(newDesign(bob, 'bob', 'nep2', { name: 'Nep', user_id: 'bob', favoriteCount: 50 })));
 await check('Bob mag zijn eigen favorieten lezen', () => allowed(getDocs(collection(bob.db, 'users/bob/favorites'))));
 await check('Alice mag Bobs favorieten niet lezen', () => denied(getDocs(collection(alice.db, 'users/bob/favorites'))));
 await check('Alice mag geen favoriet voor Bob zetten', () => denied(favorite(alice, 'bob', 'b1', 1)));
@@ -186,12 +215,93 @@ console.log('\nVormen (als Bob)');
 await check('mag geen vorm aan andermans ontwerp toevoegen', () => denied(setDoc(doc(bob.db, 'shapes/s2'), { amigurumi_id: 'a1', type: 'Sphere' })));
 await check('mag andermans vorm niet wijzigen', () => denied(updateDoc(doc(bob.db, 'shapes/s1'), { x: 5 })));
 await check('mag vorm aan eigen ontwerp toevoegen', () => allowed(setDoc(doc(bob.db, 'shapes/s3'), { amigurumi_id: 'b1', type: 'Sphere' })));
-await check('kopiëren: ontwerp + vormen + garen in één batch', () => {
-    const batch = writeBatch(bob.db);
-    batch.set(doc(bob.db, 'amigurumi/kopie'), { name: 'Kopie', user_id: 'bob', copiedFromId: 'a1' });
-    batch.set(doc(bob.db, 'shapes/kopie-s1'), { amigurumi_id: 'kopie', type: 'Sphere' });
-    batch.set(doc(bob.db, 'yarn/kopie-y'), { name: 'Katoen', user_id: 'bob' });
-    return allowed(batch.commit());
+await check('kopiëren: ontwerp + vormen + garen + teller in één batch', () => allowed(
+    newDesign(bob, 'bob', 'kopie', { name: 'Kopie', user_id: 'bob', copiedFromId: 'a1' }, (batch) => {
+        batch.set(doc(bob.db, 'shapes/kopie-s1'), { amigurumi_id: 'kopie', type: 'Sphere' });
+        batch.set(doc(bob.db, 'yarn/kopie-y'), { name: 'Katoen', user_id: 'bob' });
+    }),
+));
+
+console.log('\nGratis en premium');
+const usageOf = async (who, uid) => (await getDoc(doc(who.db, `usage/${uid}`))).data()?.designs ?? 0;
+await check('Carol (gratis) mag 3 ontwerpen maken', async () => {
+    for (const id of ['c1', 'c2', 'c3']) await allowed(newDesign(carol, 'carol', id, { name: id, user_id: 'carol' }));
+    assert.equal(await usageOf(carol, 'carol'), 3);
+});
+await check('…maar geen 4e', () => denied(newDesign(carol, 'carol', 'c4', { name: 'c4', user_id: 'carol' })));
+await check('ontwerp zonder de teller op te hogen: geweigerd', () => denied(setDoc(doc(carol.db, 'amigurumi/c5'), { name: 'c5', user_id: 'carol' })));
+await check('twee ontwerpen in één batch met één keer +1: geweigerd', () => {
+    const batch = writeBatch(alice.db);
+    batch.set(doc(alice.db, 'amigurumi/dubbel1'), { name: 'x', user_id: 'alice' });
+    batch.set(doc(alice.db, 'amigurumi/dubbel2'), { name: 'y', user_id: 'alice' });
+    batch.set(doc(alice.db, 'usage/alice'), { designs: increment(1), lastDesignId: 'dubbel1' }, { merge: true });
+    return denied(batch.commit());
+});
+await check('teller verlagen zonder ontwerp te verwijderen: geweigerd', () => denied(setDoc(doc(carol.db, 'usage/carol'), { designs: 0, lastDesignId: 'c1' })));
+await check('teller ophogen zonder ontwerp: geweigerd', () => denied(setDoc(doc(carol.db, 'usage/carol'), { designs: 4, lastDesignId: 'bestaat-niet' })));
+await check('ontwerp verwijderen zonder de teller te verlagen: geweigerd', () => denied(deleteDoc(doc(carol.db, 'amigurumi/c3'))));
+await check('ontwerp verwijderen met teller -1, daarna weer een nieuw', async () => {
+    await allowed(removeDesign(carol, 'carol', 'c3'));
+    assert.equal(await usageOf(carol, 'carol'), 2);
+    await allowed(newDesign(carol, 'carol', 'c3b', { name: 'c3b', user_id: 'carol' }));
+});
+await check('andermans teller lezen: geweigerd', () => denied(getDoc(doc(carol.db, 'usage/alice'))));
+await check('teller weghalen terwijl er nog ontwerpen zijn: geweigerd', () => denied(deleteDoc(doc(carol.db, 'usage/carol'))));
+await check('eigen premium-status lezen mag, andermans niet', async () => {
+    await allowed(getDoc(doc(alice.db, 'entitlements/alice')));
+    await denied(getDoc(doc(carol.db, 'entitlements/alice')));
+});
+await check('zichzelf premium geven: geweigerd', () => denied(setDoc(doc(carol.db, 'entitlements/carol'), { premium: true })));
+await check('eigen premium verlengen: geweigerd', () => denied(updateDoc(doc(dave.db, 'entitlements/dave'), { until: new Date(Date.now() + 1e10) })));
+await check('Carol mag een basisvorm toevoegen', () => allowed(setDoc(doc(carol.db, 'shapes/cs1'), { amigurumi_id: 'c1', type: 'Cone' })));
+await check('Carol mag geen premium-vorm toevoegen', () => denied(setDoc(doc(carol.db, 'shapes/cs2'), { amigurumi_id: 'c1', type: 'Heart' })));
+await check('een vorm zonder type kan ook niet stiekem', () => denied(setDoc(doc(carol.db, 'shapes/cs3'), { amigurumi_id: 'c1' })));
+await check('vormtype wijzigen naar premium: geweigerd', () => denied(updateDoc(doc(carol.db, 'shapes/cs1'), { type: 'Star' })));
+await check('vormtype wijzigen bij een basisvorm: ook geweigerd', () => denied(updateDoc(doc(carol.db, 'shapes/cs1'), { type: 'Sphere' })));
+await check('Alice (premium) mag premium-vormen toevoegen', () => allowed(setDoc(doc(alice.db, 'shapes/as1'), { amigurumi_id: 'a1', type: 'Heart' })));
+await check('Alice (premium) mag meer dan 3 ontwerpen', () => allowed(newDesign(alice, 'alice', 'a4', { name: 'Vierde', user_id: 'alice' })));
+await check('Dave (premium verlopen) zit aan de gratis regels', async () => {
+    for (const id of ['d1', 'd2', 'd3']) await allowed(newDesign(dave, 'dave', id, { name: id, user_id: 'dave' }));
+    await denied(newDesign(dave, 'dave', 'd4', { name: 'd4', user_id: 'dave' }));
+    await denied(setDoc(doc(dave.db, 'shapes/ds1'), { amigurumi_id: 'd1', type: 'Drop' }));
+});
+await check('na premium mag een bestaande premium-vorm nog bewerkt worden', async () => {
+    await adminDb.doc('shapes/ds2').set({ amigurumi_id: 'd1', type: 'Drop', x: 0 });
+    await allowed(updateDoc(doc(dave.db, 'shapes/ds2'), { x: 3 }));
+    await allowed(deleteDoc(doc(dave.db, 'shapes/ds2')));
+});
+await check('Dave (gratis) mag een ontwerp met een premium-vorm niet kopiëren', async () => {
+    await allowed(removeDesign(dave, 'dave', 'd3'));
+    await denied(newDesign(dave, 'dave', 'kopie-p', { name: 'Kopie', user_id: 'dave', copiedFromId: 'c-premium' }, (batch) => {
+        batch.set(doc(dave.db, 'shapes/kp1'), { amigurumi_id: 'kopie-p', type: 'Sphere' });
+        batch.set(doc(dave.db, 'shapes/kp2'), { amigurumi_id: 'kopie-p', type: 'Drop' });
+    }));
+});
+// Een kopie is één batch met alle vormen; de regels lezen per vorm het ontwerp en (bij een
+// premium-vorm) de premium-status. Firestore staat maar een beperkt aantal leesacties per
+// verzoek toe, dus ook een groot ontwerp moet in één keer te kopiëren zijn.
+const bigCopy = (who, uid, id, types) => newDesign(who, uid, id, { name: 'Groot', user_id: uid, copiedFromId: 'a1' }, (batch) => {
+    types.forEach((type, i) => batch.set(doc(who.db, `shapes/${id}-s${i}`), { amigurumi_id: id, type }));
+});
+await check('premium: kopie met 40 vormen, waarvan de helft premium', () => allowed(
+    bigCopy(alice, 'alice', 'groot-p', Array.from({ length: 40 }, (_, i) => (i % 2 ? 'Heart' : 'Sphere'))),
+));
+await check('premium: kopie met 40 premium-vormen', () => allowed(
+    bigCopy(alice, 'alice', 'groot-pp', Array.from({ length: 40 }, (_, i) => ['Drop', 'Heart', 'Star', 'Leaf'][i % 4])),
+));
+await check('gratis: kopie met 40 basisvormen', async () => {
+    await allowed(removeDesign(carol, 'carol', 'c3b'));
+    await allowed(bigCopy(carol, 'carol', 'groot-g', Array.from({ length: 40 }, (_, i) => (i % 2 ? 'Cone' : 'Sphere'))));
+});
+await check('gratis: kopie met 39 basisvormen en 1 premium-vorm: geweigerd', async () => {
+    await allowed(removeDesign(carol, 'carol', 'groot-g'));
+    await denied(bigCopy(carol, 'carol', 'groot-g2', [...Array(39).fill('Sphere'), 'Star']));
+});
+await check('…maar wel een ontwerp met alleen basisvormen (en dat telt mee)', async () => {
+    await allowed(newDesign(dave, 'dave', 'kopie-b', { name: 'Kopie', user_id: 'dave', copiedFromId: 'a1' }, (batch) => {
+        batch.set(doc(dave.db, 'shapes/kb1'), { amigurumi_id: 'kopie-b', type: 'Sphere' });
+    }));
+    assert.equal(await usageOf(dave, 'dave'), 3);
 });
 
 console.log('\nGaren (als Bob)');
@@ -249,6 +359,12 @@ await check('foto-adressen lezen: geweigerd', () => denied(getDocs(collection(bo
 await check('andermans garen verwijderen: geweigerd', () => denied(deleteDoc(doc(bob.db, 'yarn/ya'))));
 await check('eigen garen verwijderen', () => allowed(deleteDoc(doc(bob.db, 'yarn/kopie-y'))));
 await check('andermans gebruikersdocument verwijderen: geweigerd', () => denied(deleteDoc(doc(bob.db, 'users/alice'))));
+await check('alle eigen ontwerpen één voor één verwijderen, daarna de teller', async () => {
+    const own = (await getDocs(collection(bob.db, 'amigurumi'))).docs.filter((d) => d.data().user_id === 'bob');
+    for (const design of own) await allowed(removeDesign(bob, 'bob', design.id));
+    assert.equal(await usageOf(bob, 'bob'), 0);
+    await allowed(deleteDoc(doc(bob.db, 'usage/bob')));
+});
 await check('gebruikersnaam en gebruikersdocument samen verwijderen', async () => {
     const batch = writeBatch(bob.db);
     batch.delete(doc(bob.db, 'usernames/bobby'));
@@ -260,6 +376,6 @@ await check('gebruikersnaam en gebruikersdocument samen verwijderen', async () =
 console.log('\nOverig');
 await check('onbekende collectie: geweigerd', () => denied(setDoc(doc(bob.db, 'geheim/x'), { a: 1 })));
 
-await Promise.all([anon, bob, alice, carol].map(({ app }) => deleteApp(app)));
+await Promise.all([anon, bob, alice, carol, dave].map(({ app }) => deleteApp(app)));
 summary();
 process.exit();

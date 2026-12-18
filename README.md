@@ -45,6 +45,37 @@ De app heeft geen eigen server. Een paar dingen doe je daarom zelf als beheerder
 Firebase-console (Firestore Database) en het Cloudinary-dashboard. Daar gelden de
 beveiligingsregels niet: je kunt alles zien en verwijderen.
 
+### Gratis en premium
+
+Zonder premium kun je maximaal 3 eigen patronen hebben (kopieën tellen mee) en alleen de
+basisvormen opslaan; premium-vormen kun je wel uitproberen in de editor. Dat staat in
+`firestore.rules` (`freeDesignLimit()`, `basicShape()`), in `src/premium/limits.ts` en in de
+vormdefinities (`premium: true` in `src/shapes/definitions/`). Kopen kan nog niet.
+
+**Een tester premium geven:** maak in Firestore een document in de collectie
+**`entitlements`** met als id de uid van de tester (te vinden onder Authentication):
+
+| veld | type | waarde |
+| --- | --- | --- |
+| `premium` | boolean | `true` |
+| `source` | string | `tester` |
+| `until` | timestamp | optioneel: tot wanneer (zonder: voor altijd) |
+
+Premium weer uitzetten: zet `premium` op `false` of verwijder het document. Testers houden
+alles wat ze gemaakt hebben, maar kunnen geen premium-vormen meer toevoegen en geen nieuw
+patroon maken zolang ze op 3 of meer zitten. De app zelf kan `entitlements` nooit wijzigen.
+
+**Eenmalig, vóór het deployen van de rules met gratis/premium:** tel de bestaande ontwerpen
+(collectie `usage`), anders kunnen bestaande ontwerpen niet eens verwijderd worden:
+
+```sh
+node scripts/migrate-design-counts.mjs            # droge run
+node scripts/migrate-design-counts.mjs --apply    # echt (met back-up in backups/)
+```
+
+Zie bovenin het script voor de sleutel (`GOOGLE_APPLICATION_CREDENTIALS`). Geef daarna jezelf
+premium als je meer dan 3 ontwerpen hebt.
+
 ### Meldingen afhandelen
 
 Gemelde ontwerpen, foto's en gebruikers komen in de collectie **`reports`**:

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { SHAPE_TYPES, PALETTE_GROUPS, PALETTE_SHAPE_TYPES } from "./shapeTypes";
+import { SHAPE_TYPES, PALETTE_GROUPS, PALETTE_SHAPE_TYPES, BASIC_SHAPE_TYPES, isPremiumShape } from "./shapeTypes";
 import { shapeComponentFor } from "./shapeComponents";
 import { generatePattern } from "./patterns/generators";
 import { ROW_HEIGHTS } from "./patterns/estimateYarn";
@@ -98,5 +98,22 @@ describe("vormenbalk", () => {
         for (const messages of Object.values(locales)) {
             PALETTE_GROUPS.forEach(({ category }) => expect(messages[`shapebar.group.${category}`]).toBeTruthy());
         }
+    });
+});
+
+describe("premium-vormen", () => {
+    // De lijst basisvormen staat twee keer: in de vormdefinities (voor de app) en in
+    // firestore.rules (de echte controle). Die moeten precies gelijk zijn.
+    it("de basisvormen in firestore.rules zijn precies de vormen zonder premium", () => {
+        const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+        const match = rules.match(/function basicShape\(type\)\s*\{\s*return type in \[([^\]]*)\]/);
+        expect(match).not.toBeNull();
+        const inRules = [...match![1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+        expect([...inRules].sort()).toEqual([...BASIC_SHAPE_TYPES].sort());
+    });
+
+    it("er zijn basisvormen in elke groep van de vormenbalk, en ook premium-vormen", () => {
+        PALETTE_GROUPS.forEach(({ types }) => expect(types.some((type) => !isPremiumShape(type))).toBe(true));
+        expect(SHAPE_TYPES.some(isPremiumShape)).toBe(true);
     });
 });

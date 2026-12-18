@@ -19,5 +19,6 @@ const PROFILE = normalizeProfile([
 
 export const mushroomCap: ShapeDefinition = {
     ...profileShape({ type: "MushroomCap", profile: () => PROFILE, centerY: 0.4, finishKey: "pattern.fastenOffMushroom" }),
+    premium: true,
     dropDefaults: ({ width }) => ({ height: width * 0.6 }),
 };

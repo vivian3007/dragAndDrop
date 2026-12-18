@@ -10,13 +10,13 @@ import CanvasToolbar from "./editor/CanvasToolbar";
 import EditorHeader from "./editor/EditorHeader";
 import ShapeContextBar from "./editor/ShapeContextBar";
 import { useShapeHistory } from "./useShapeHistory";
-import { saveShapeDoc } from "./shapeDocs";
 import { mirrorShape } from "./geometry/mirrorShape";
 import { attachToNearest, NudgeDirection, nudgeShape, snapIfTouching } from "./geometry/attach";
 import type { TransformMode } from "./editor/types";
 import * as THREE from "three";
 import { useEditorState } from "./editor/useEditorState";
 import { useT } from "./i18n/LanguageProvider";
+import PremiumTryBanner from "./premium/PremiumTryBanner";
 
 // Tot en met deze breedte (telefoons, tablets staand) krijgt de editor de telefoonindeling:
 // zelfde grens als de mobiele stijlen in styles.css.
@@ -54,6 +54,8 @@ const Editor = () => {
         setShowGrid,
         handleUpdateShape,
         handleDeleteShape,
+        persistNewShape,
+        unsavedPremiumShapes,
     } = useEditorState(amigurumiId);
 
     // Zet een eerdere toestand terug: in de state, en het verschil met de huidige toestand
@@ -69,13 +71,13 @@ const Editor = () => {
         target.forEach((shape) => {
             const before = currentById.get(shape.id);
             if (!before) {
-                saveShapeDoc({ ...shape, amigurumi_id: amigurumiId }).catch((error) => console.error("Fout bij terugzetten van vorm:", error));
+                persistNewShape({ ...shape, amigurumi_id: amigurumiId }).catch((error) => console.error("Fout bij terugzetten van vorm:", error));
             } else if (before !== shape) {
                 handleUpdateShape(shape);
             }
         });
         setDroppedShapes(target);
-    }, [handleDeleteShape, handleUpdateShape, setDroppedShapes, amigurumiId]);
+    }, [handleDeleteShape, handleUpdateShape, setDroppedShapes, amigurumiId, persistNewShape]);
 
     const history = useShapeHistory(droppedShapes, applySnapshot);
     const { checkpoint, undo, redo, reset: resetHistory } = history;
@@ -155,11 +157,11 @@ const Editor = () => {
         checkpoint();
         setDroppedShapes((prev) => [...prev, mirrored]);
         setActiveId(mirrored.id);
-        saveShapeDoc(mirrored).catch((error) => {
+        persistNewShape(mirrored).catch((error) => {
             console.error("Fout bij opslaan van gespiegelde vorm:", error);
             toast.error(t("errors.saveShape", { message: String(error) }));
         });
-    }, [droppedShapes, checkpoint, setDroppedShapes, setActiveId, t, amigurumiId]);
+    }, [droppedShapes, checkpoint, setDroppedShapes, setActiveId, t, amigurumiId, persistNewShape]);
 
     // Sluit de vorm netjes aan op de dichtstbijzijnde andere vorm (zie geometry/attach.ts).
     // Via updateShape, dus met een undo-stap en gewoon opgeslagen.
@@ -284,6 +286,7 @@ const Editor = () => {
     const canvasArea = (
         <div className="editor-canvas-area">
             {threeJsField}
+            <PremiumTryBanner count={unsavedPremiumShapes} />
             <CanvasToolbar
                 variant={isPhone ? "phone" : "desktop"}
                 setView={setView}
@@ -313,6 +316,7 @@ const Editor = () => {
             setDragging={setDragging}
             camera={camera}
             setDroppedShapes={setShapesFromUser}
+            persistNewShape={persistNewShape}
             layout={layout}
         />
     );

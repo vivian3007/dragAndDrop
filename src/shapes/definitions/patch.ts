@@ -12,6 +12,7 @@ const OUTLINE = [
 
 export const patch = flatMotif({
     type: "Patch",
+    premium: true,
     outline: () => OUTLINE,
     worked: "rows",
     pattern: (shape, weight, rowHeights, intersections, t) => generateRowsPattern(shape, OUTLINE, weight, rowHeights, intersections, t),

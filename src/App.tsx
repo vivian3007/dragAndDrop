@@ -17,6 +17,7 @@ import { useAndroidBackButton } from './native/useAndroidBackButton';
 import BottomTabBar from './native/BottomTabBar';
 import 'react-toastify/dist/ReactToastify.css';
 import LegalPage from './legal/LegalPage';
+import PremiumPage from './premium/PremiumPage';
 
 // Pagina's met three.js (editor, patroon met 3D-preview) pas laden als je ze opent: three.js
 // en react-three-fiber zijn samen het grootste deel van de bundel.
@@ -50,6 +51,7 @@ export default function App() {
                     <Route path="/:amigurumi_id/pattern" element={<RequireAuth><Suspense fallback={<RouteFallback />}><Pattern /></Suspense></RequireAuth>} />
                     <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
                     <Route path="/profile/:username" element={<RequireAuth><Profile /></RequireAuth>} />
+                    <Route path="/premium" element={<RequireAuth><PremiumPage /></RequireAuth>} />
                     {/* Openbaar, ook zonder account (de app stores linken ernaar). */}
                     <Route path="/privacy" element={<LegalPage kind="privacy" />} />
                     <Route path="/voorwaarden" element={<LegalPage kind="terms" />} />
