@@ -88,8 +88,15 @@ Wat de app niet zelf mag of kan, doet een **Cloudflare Worker** (`worker/`, grat
 - `POST /premium/webhook`: RevenueCat meldt verlengingen, opzeggingen en terugbetalingen;
 - `POST /bug-report/notify`: mailt een nieuwe bugmelding (via **Resend**) naar de beheerder;
 - elke dag om 07:00 UTC (Cron Trigger): het verbruik bij **Cloudinary** controleren, met een mail
-  bij 75% en bij 90% van het maandtegoed (één keer per drempel; wat al gemeld is staat in
-  Firestore in `admin/cloudinaryUsage`).
+  bij 75% en bij 100% van het maandtegoed (één keer per drempel; wat al gemeld is staat in
+  Firestore in `admin/cloudinaryUsage`);
+- op maandag (zelfde Cron Trigger): een **weekoverzicht** per mail, met staafgrafiekjes van de
+  afgelopen 8 weken (nieuwe gebruikers, patronen, foto's, favorieten) en de totalen;
+- `POST /admin/weekly-report`: dat weekoverzicht nu meteen, alleen voor de uids in
+  `ADMIN_UIDS` (`wrangler.toml`).
+
+Let op: op het gratis abonnement mag de Worker per keer maximaal 50 verzoeken naar buiten
+doen; het weekoverzicht gebruikt er zo'n 16 (één per collectie plus de totalen).
 
 De app roept hem aan met het ID-token van Firebase (`src/api.ts`); de Worker schrijft in
 Firestore met een service-account, via de REST-API. Tests: `npm test` (`worker/src/*.test.js`).

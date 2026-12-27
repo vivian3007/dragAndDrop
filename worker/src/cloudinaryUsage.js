@@ -1,9 +1,9 @@
 // Dagelijkse controle van het verbruik bij Cloudinary (worker/src/index.js, scheduled): een
-// mail aan de beheerder zodra een drempel (75%, 90%) van het maandtegoed bereikt is. Eén mail
+// mail aan de beheerder zodra een drempel (75%, 100%) van het maandtegoed bereikt is. Eén mail
 // per drempel; zakt het verbruik weer (nieuwe periode), dan begint het opnieuw.
 // Zonder imports, zodat het los te testen is (cloudinaryUsage.test.js, via npm test).
 
-export const THRESHOLDS = [75, 90];
+export const THRESHOLDS = [75, 100];
 
 // Het gebruikte percentage uit GET /usage. Bij een abonnement met credits (zoals het gratis
 // abonnement) telt `credits`; anders het hoogste van opslag, verkeer en bewerkingen.
@@ -27,7 +27,7 @@ export function nextNotification(percent, notified = []) {
     const reached = THRESHOLDS.filter((threshold) => percent >= threshold);
     const fresh = reached.filter((threshold) => !stillReached.includes(threshold));
     return {
-        // Alleen de hoogste nieuwe drempel melden (bij een sprong van 60 naar 95: één mail).
+        // Alleen de hoogste nieuwe drempel melden (bij een sprong van 60 naar 100: één mail).
         notify: fresh.length ? Math.max(...fresh) : null,
         notified: reached,
     };

@@ -23,14 +23,15 @@ describe('nextNotification', () => {
         expect(nextNotification(76, [])).toEqual({ notify: 75, notified: [75] });
         expect(nextNotification(80, [75])).toEqual({ notify: null, notified: [75] });
     });
-    it('daarna 90%', () => {
-        expect(nextNotification(91, [75])).toEqual({ notify: 90, notified: [75, 90] });
+    it('daarna 100%, niet bij 90%', () => {
+        expect(nextNotification(91, [75])).toEqual({ notify: null, notified: [75] });
+        expect(nextNotification(100, [75])).toEqual({ notify: 100, notified: [75, 100] });
     });
     it('sprong over beide drempels: alleen de hoogste', () => {
-        expect(nextNotification(95, [])).toEqual({ notify: 90, notified: [75, 90] });
+        expect(nextNotification(104, [])).toEqual({ notify: 100, notified: [75, 100] });
     });
     it('nieuwe periode: weer van voren af aan', () => {
-        expect(nextNotification(5, [75, 90])).toEqual({ notify: null, notified: [] });
+        expect(nextNotification(5, [75, 100])).toEqual({ notify: null, notified: [] });
         expect(nextNotification(77, [])).toEqual({ notify: 75, notified: [75] });
     });
     it('geen percentage: niets veranderen', () => {

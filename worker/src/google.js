@@ -34,9 +34,17 @@ export const fromFields = (fields) => Object.fromEntries(Object.entries(fields ?
 // --- Toegangstoken van het service-account -------------------------------------------------
 
 let cachedToken = null;
+let pendingToken = null;
 
-async function accessToken(env) {
-    if (cachedToken && cachedToken.expires > Date.now() + 60_000) return cachedToken.token;
+// Eén token tegelijk ophalen, ook als veel verzoeken er tegelijk om vragen (de Worker mag op
+// het gratis abonnement maar 50 uitgaande verzoeken per keer doen).
+function accessToken(env) {
+    if (cachedToken && cachedToken.expires > Date.now() + 60_000) return Promise.resolve(cachedToken.token);
+    pendingToken ??= fetchAccessToken(env).finally(() => { pendingToken = null; });
+    return pendingToken;
+}
+
+async function fetchAccessToken(env) {
     const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
     const key = await importPKCS8(account.private_key, 'RS256');
     const assertion = await new SignJWT({ scope: 'https://www.googleapis.com/auth/cloud-platform' })
@@ -97,4 +105,62 @@ export async function lookupEmail(env, uid) {
     });
     if (!response.ok) throw new Error(`Gebruiker opzoeken: ${response.status}`);
     return (await response.json()).users?.[0]?.email ?? null;
+}
+
+// Aantal documenten in een collectie (of, met allDescendants, alle subcollecties met die
+// naam), optioneel alleen met `field` >= `since`. Kost 1 leesactie per 1000 documenten.
+export async function countDocuments(env, collectionId, { allDescendants = false, where = [] } = {}) {
+    const filters = where.map(([field, op, value]) => ({ fieldFilter: { field: { fieldPath: field }, op, value: toValue(value) } }));
+    const structuredQuery = {
+        from: [{ collectionId, allDescendants }],
+        ...(filters.length === 1 ? { where: filters[0] } : {}),
+        ...(filters.length > 1 ? { where: { compositeFilter: { op: 'AND', filters } } } : {}),
+    };
+    const response = await google(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:runAggregationQuery`, {
+        method: 'POST',
+        body: JSON.stringify({ structuredAggregationQuery: { structuredQuery, aggregations: [{ alias: 'n', count: {} }] } }),
+    });
+    if (!response.ok) throw new Error(`Tellen ${collectionId}: ${response.status} ${await response.text()}`);
+    const [first] = await response.json();
+    return Number(first?.result?.aggregateFields?.n?.integerValue ?? 0);
+}
+
+// Alle accounts uit Firebase Authentication (alleen wat het weekoverzicht nodig heeft).
+export async function listUsers(env) {
+    const users = [];
+    let pageToken;
+    do {
+        const url = new URL(`https://identitytoolkit.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/accounts:batchGet`);
+        url.searchParams.set('maxResults', '1000');
+        if (pageToken) url.searchParams.set('nextPageToken', pageToken);
+        const response = await google(env, url.toString());
+        if (!response.ok) throw new Error(`Gebruikers ophalen: ${response.status}`);
+        const page = await response.json();
+        for (const user of page.users ?? []) {
+            users.push({ createdAt: Number(user.createdAt) || null, lastLoginAt: Number(user.lastLoginAt) || null, lastRefreshAt: user.lastRefreshAt ?? null });
+        }
+        pageToken = page.nextPageToken;
+    } while (pageToken);
+    return users;
+}
+
+// De `createdAt` van alle documenten in een collectie (of alle subcollecties met die naam)
+// sinds `since`, in één verzoek. Kost 1 leesactie per document.
+export async function createdAtSince(env, collectionId, since, { allDescendants = false } = {}) {
+    const response = await google(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:runQuery`, {
+        method: 'POST',
+        body: JSON.stringify({
+            structuredQuery: {
+                from: [{ collectionId, allDescendants }],
+                select: { fields: [{ fieldPath: 'createdAt' }] },
+                where: { fieldFilter: { field: { fieldPath: 'createdAt' }, op: 'GREATER_THAN_OR_EQUAL', value: toValue(since) } },
+            },
+        }),
+    });
+    if (!response.ok) throw new Error(`Ophalen ${collectionId}: ${response.status} ${await response.text()}`);
+    return (await response.json())
+        .map((item) => item.document?.fields?.createdAt)
+        .filter(Boolean)
+        .map((value) => fromValue(value))
+        .filter((date) => date instanceof Date);
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportPKCS8, generateKeyPair } from 'jose';
-import { checkCloudinaryUsage, handle, sameSecret } from './index.js';
+import { checkCloudinaryUsage, handle, sameSecret, sendWeeklyStats } from './index.js';
 
 // Nagebootste buitenwereld: RevenueCat, Google (token, Firestore, Auth) en Resend. Alle
 // documenten staan in `docs` (in REST-formaat), verzonden mails in `mails`.
@@ -24,7 +24,23 @@ function fakeFetch(url, init = {}) {
         mails.push(JSON.parse(init.body));
         return reply(200, { id: 'mail1' });
     }
+    if (u.host === 'identitytoolkit.googleapis.com' && u.pathname.endsWith(':batchGet')) {
+        return reply(200, { users: [{ createdAt: String(Date.now() - 86400000) }, { createdAt: '1000', lastLoginAt: '1000' }] });
+    }
     if (u.host === 'identitytoolkit.googleapis.com') return reply(200, { users: [{ email: 'bob@test.nl' }] });
+    if (u.pathname.endsWith(':runQuery')) {
+        // Nagebootst: elke collectie heeft 2 documenten van gisteren; 'makes' faalt.
+        const query = JSON.parse(init.body).structuredQuery;
+        if (query.from[0].collectionId === 'makes') return reply(400, { error: 'index' });
+        const yesterday = { fields: { createdAt: { timestampValue: new Date(Date.now() - 86400000).toISOString() } } };
+        return reply(200, [{ document: yesterday }, { document: yesterday }, { readTime: 'x' }]);
+    }
+    if (u.pathname.endsWith(':runAggregationQuery')) {
+        // Nagebootst: met een filter 2, zonder 10; 'makes' faalt (bv. een ontbrekende index).
+        const query = JSON.parse(init.body).structuredAggregationQuery.structuredQuery;
+        if (query.from[0].collectionId === 'makes') return reply(400, { error: 'index' });
+        return reply(200, [{ result: { aggregateFields: { n: { integerValue: query.where ? '2' : '10' } } } }]);
+    }
     if (u.host === 'firestore.googleapis.com') {
         const path = decodeURIComponent(u.pathname.split('/documents/')[1]);
         if ((init.method ?? 'GET') === 'GET') return docs[path] ? reply(200, { fields: docs[path] }) : reply(404, {});
@@ -45,6 +61,7 @@ const env = () => ({
     RESEND_API_KEY: 'resend-key',
     BUG_MAIL_TO: 'beheer@test.nl',
     CLOUDINARY_CLOUD_NAME: 'demo',
+    ADMIN_UIDS: 'admin1, admin2',
     CLOUDINARY_API_KEY: 'k',
     CLOUDINARY_API_SECRET: 's',
     ALLOWED_ORIGINS: 'https://app.test,capacitor://localhost',
@@ -150,7 +167,7 @@ describe('sameSecret', () => {
 });
 
 describe('checkCloudinaryUsage', () => {
-    it('mailt bij 75% één keer, en bij 90% opnieuw', async () => {
+    it('mailt bij 75% één keer, en bij 100% opnieuw', async () => {
         cloudinaryUsage = { plan: 'Free', credits: { usage: 10, limit: 25, used_percent: 40 } };
         expect(await checkCloudinaryUsage(env())).toEqual({ percent: 40, notify: null });
         expect(mails).toHaveLength(0);
@@ -165,8 +182,38 @@ describe('checkCloudinaryUsage', () => {
         expect(mails).toHaveLength(1);
 
         cloudinaryUsage.credits.used_percent = 92;
-        expect((await checkCloudinaryUsage(env())).notify).toBe(90);
+        expect((await checkCloudinaryUsage(env())).notify).toBeNull();
+        cloudinaryUsage.credits.used_percent = 100.5;
+        expect((await checkCloudinaryUsage(env())).notify).toBe(100);
         expect(mails).toHaveLength(2);
         expect(fetch.mock.calls.find(([url]) => String(url).includes('cloudinary'))[1].headers.Authorization).toBe(`Basic ${btoa('k:s')}`);
+    });
+});
+
+describe('sendWeeklyStats', () => {
+    it('telt per week en mailt het overzicht met html; een mislukt cijfer wordt ?', async () => {
+        cloudinaryUsage = { credits: { used_percent: 3.04 } };
+        const stats = await sendWeeklyStats(env(), new Date());
+        expect(stats.users.total).toBe(2);
+        expect(stats.users.perWeek).toEqual([0, 0, 0, 0, 0, 0, 0, 1]);
+        expect(stats.designs).toEqual({ perWeek: [0, 0, 0, 0, 0, 0, 0, 2], total: 10 });
+        // Eén Google-token voor alle verzoeken, en ruim onder de 50 verzoeken van Cloudflare.
+        expect(fetch.mock.calls.filter(([url]) => String(url).includes('oauth2')).length).toBeLessThanOrEqual(1);
+        expect(fetch.mock.calls.length).toBeLessThan(25);
+        expect(stats.makes).toBeUndefined();
+        expect(stats.premium).toEqual({ total: 2, bought: 2 });
+        expect(mails).toHaveLength(1);
+        expect(mails[0].subject).toBe('Stitchify deze week: 1 nieuwe gebruikers, 2 nieuwe patronen');
+        expect(mails[0].html).toContain("Foto's van gemaakt werk: niet beschikbaar");
+    });
+});
+
+describe('/admin/weekly-report', () => {
+    it('alleen voor de beheerder', async () => {
+        cloudinaryUsage = { credits: { used_percent: 1 } };
+        expect((await post('/admin/weekly-report', {}, { Authorization: 'Bearer bob' })).status).toBe(403);
+        expect(mails).toHaveLength(0);
+        expect(await (await post('/admin/weekly-report', {}, { Authorization: 'Bearer admin1' })).json()).toEqual({ sent: true });
+        expect(mails).toHaveLength(1);
     });
 });

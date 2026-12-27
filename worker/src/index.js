@@ -2,7 +2,9 @@
 //  POST /premium/sync        na kopen of herstellen in de iPhone-app: premium-status bijwerken
 //  POST /premium/webhook     RevenueCat meldt verlengingen, opzeggingen, terugbetalingen
 //  POST /bug-report/notify   na een bugmelding (staat al in Firestore): mail aan de beheerder
-//  elke dag (cron)           verbruik bij Cloudinary controleren: mail bij 75% en 90%
+//  elke dag (cron)           verbruik bij Cloudinary controleren: mail bij 75% en 100%
+//  maandag (zelfde cron)     weekoverzicht: nieuwe gebruikers, patronen, enz., met grafiekjes
+//  POST /admin/weekly-report  het weekoverzicht nu meteen (alleen voor ADMIN_UIDS)
 //
 // premium: wie premium is, staat in entitlements/{uid}; dat kan de app zelf niet schrijven
 // (firestore.rules), alleen de Worker, met het service-account. Hij vraagt bij RevenueCat zelf op
@@ -12,8 +14,9 @@
 import { verifiedUid } from './auth.js';
 import { bugReportMail } from './bugMail.js';
 import { nextNotification, usageMail, usedPercent } from './cloudinaryUsage.js';
-import { getDocument, lookupEmail, setDocument } from './google.js';
+import { countDocuments, createdAtSince, getDocument, listUsers, lookupEmail, setDocument } from './google.js';
 import { isFirebaseUid, nextEntitlement, premiumFromSubscriber, uidsFromEvent } from './premium.js';
+import { perWeek, summarizeUsers, weeklyMail, weekWindows } from './weeklyStats.js';
 
 // --- Antwoorden en CORS --------------------------------------------------------------------
 
@@ -103,6 +106,7 @@ async function sendMail(env, mail) {
             to: [env.BUG_MAIL_TO],
             subject: mail.subject,
             text: mail.text,
+            ...(mail.html ? { html: mail.html } : {}),
             ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
         }),
     });
@@ -140,12 +144,16 @@ async function bugReportNotify(request, env, uid) {
 // --- Verbruik bij Cloudinary (dagelijks) -------------------------------------------------
 
 // Wat al gemeld is, staat in admin/cloudinaryUsage (firestore.rules: niemand anders kan erbij).
-export async function checkCloudinaryUsage(env) {
+async function fetchCloudinaryUsage(env) {
     const response = await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/usage`, {
         headers: { Authorization: `Basic ${btoa(`${env.CLOUDINARY_API_KEY}:${env.CLOUDINARY_API_SECRET}`)}` },
     });
     if (!response.ok) throw new Error(`Cloudinary gaf ${response.status}: ${await response.text()}`);
-    const usage = await response.json();
+    return response.json();
+}
+
+export async function checkCloudinaryUsage(env) {
+    const usage = await fetchCloudinaryUsage(env);
     const percent = usedPercent(usage);
 
     const state = await getDocument(env, 'admin/cloudinaryUsage');
@@ -154,6 +162,63 @@ export async function checkCloudinaryUsage(env) {
     await setDocument(env, 'admin/cloudinaryUsage', { notified, percent, checkedAt: new Date() });
     console.log('Cloudinary-verbruik', percent, notify === null ? 'geen mail' : `mail bij ${notify}%`);
     return { percent, notify };
+}
+
+// --- Weekoverzicht (maandag) --------------------------------------------------------------
+
+// Elk cijfer apart: lukt er één niet (bv. een ontbrekende index), dan staat er '?' en komt de
+// mail toch.
+async function attempt(label, fn) {
+    try {
+        return await fn();
+    } catch (error) {
+        console.error(`Weekoverzicht: ${label} mislukt`, String(error));
+        return undefined;
+    }
+}
+
+export async function sendWeeklyStats(env, now = new Date()) {
+    const windows = weekWindows(now);
+    // Per week het aantal nieuwe documenten (createdAt in die week), plus het totaal. Twee
+    // verzoeken per collectie: de Worker mag er maar 50 per keer doen.
+    const perWeekAndTotal = (collection, options = {}) => attempt(collection, async () => {
+        const [dates, total] = await Promise.all([
+            createdAtSince(env, collection, windows[0].start, options),
+            countDocuments(env, collection, options),
+        ]);
+        return { perWeek: perWeek(dates.map((date) => date.getTime()), windows), total };
+    });
+    const [users, designs, makes, favorites, follows, premium, reports, bugReports, cloudinary] = await Promise.all([
+        attempt('gebruikers', async () => summarizeUsers(await listUsers(env), windows)),
+        perWeekAndTotal('amigurumi'),
+        perWeekAndTotal('makes'),
+        perWeekAndTotal('favorites', { allDescendants: true }),
+        perWeekAndTotal('following', { allDescendants: true }),
+        attempt('premium', async () => ({
+            total: await countDocuments(env, 'entitlements', { where: [['premium', 'EQUAL', true]] }),
+            bought: await countDocuments(env, 'entitlements', { where: [['premium', 'EQUAL', true], ['source', 'EQUAL', 'revenuecat']] }),
+        })),
+        attempt('meldingen', () => countDocuments(env, 'reports')),
+        attempt('bugmeldingen', () => countDocuments(env, 'bugReports')),
+        attempt('cloudinary', async () => usedPercent(await fetchCloudinaryUsage(env))),
+    ]);
+    const stats = { projectId: env.FIREBASE_PROJECT_ID, windows, users, designs, makes, favorites, follows, premium, reports, bugReports, cloudinary };
+    await sendMail(env, weeklyMail(stats));
+    console.log('Weekoverzicht verstuurd', JSON.stringify({ ...stats, windows: undefined }));
+    return stats;
+}
+
+// Het weekoverzicht op verzoek, alleen voor de beheerder (uid in ADMIN_UIDS).
+async function adminWeeklyReport(request, env, uid) {
+    const admins = (env.ADMIN_UIDS ?? '').split(',').map((id) => id.trim()).filter(Boolean);
+    if (!admins.includes(uid)) return json(request, env, 403, { error: 'forbidden' });
+    try {
+        await sendWeeklyStats(env);
+        return json(request, env, 200, { sent: true });
+    } catch (error) {
+        console.error('Weekoverzicht op verzoek mislukt', String(error));
+        return json(request, env, 503, { error: 'unavailable' });
+    }
 }
 
 // --- Router ------------------------------------------------------------------------------
@@ -165,7 +230,7 @@ export async function handle(request, env, { verify = verifiedUid } = {}) {
 
     if (pathname === '/premium/webhook') return premiumWebhook(request, env);
 
-    const routes = { '/premium/sync': premiumSync, '/bug-report/notify': bugReportNotify };
+    const routes = { '/premium/sync': premiumSync, '/bug-report/notify': bugReportNotify, '/admin/weekly-report': adminWeeklyReport };
     const route = routes[pathname];
     if (!route) return json(request, env, 404, { error: 'not-found' });
 
@@ -176,7 +241,11 @@ export async function handle(request, env, { verify = verifiedUid } = {}) {
 
 export default {
     fetch: handle,
+    // Eén dagelijkse cron (wrangler.toml); op maandag ook het weekoverzicht.
     scheduled(event, env, ctx) {
         ctx.waitUntil(checkCloudinaryUsage(env).catch((error) => console.error('Cloudinary-controle mislukt', String(error))));
+        if (new Date(event.scheduledTime).getUTCDay() === 1) {
+            ctx.waitUntil(sendWeeklyStats(env).catch((error) => console.error('Weekoverzicht mislukt', String(error))));
+        }
     },
 };
