@@ -3396,3 +3396,11 @@ h1, h2, h3, h4, h5, h6 {
 .premium-try-banner > .MuiSvgIcon-root {
     color: var(--color-secondary);
 }
+
+/* Versie van de app, onderaan de accountpagina. */
+.account-version {
+    margin: 8px 0 0;
+    text-align: center;
+    font-size: var(--fs-xs);
+    opacity: 0.6;
+}

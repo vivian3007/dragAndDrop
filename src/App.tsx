@@ -15,6 +15,7 @@ import { RequireAuth } from './auth/AuthProvider';
 import ChooseUsernameDialog from './users/ChooseUsernameDialog';
 import { useAndroidBackButton } from './native/useAndroidBackButton';
 import BottomTabBar from './native/BottomTabBar';
+import UpdatePrompt from './native/UpdatePrompt';
 import 'react-toastify/dist/ReactToastify.css';
 import LegalPage from './legal/LegalPage';
 import PremiumPage from './premium/PremiumPage';
@@ -59,6 +60,7 @@ export default function App() {
                 </Routes>
             </Box>
             <BottomTabBar />
+            <UpdatePrompt />
             <ChooseUsernameDialog />
             <ToastContainer position="top-right" autoClose={3000} />
         </div>

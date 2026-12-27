@@ -571,5 +571,13 @@
   "premium.try.banner": "{count, plural, one {# premium shape is} other {# premium shapes are}} not saved",
   "premium.try.more": "Premium",
   "premium.usage": "{count} of {limit} free patterns used",
-  "premium.what.title": "What premium gives you"
+  "premium.what.title": "What premium gives you",
+  "update.ready.title": "New version",
+  "update.ready.text": "There's a new version of Stitchify. Restart now? Your work has been saved. If you choose Later, you'll get the new version the next time you open the app.",
+  "update.ready.restart": "Restart now",
+  "update.ready.later": "Later",
+  "update.native.title": "New app needed",
+  "update.native.text": "There's a new version of Stitchify that can't be installed automatically. Please install the latest version of the app.",
+  "update.native.ok": "OK",
+  "account.version": "Version {version}"
 }

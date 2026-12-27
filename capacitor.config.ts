@@ -13,6 +13,14 @@ const config: CapacitorConfig = {
     SystemBars: {
       style: 'LIGHT',
     },
+    // Updates van de webcode zonder nieuwe APK (src/native/liveUpdate.ts). Start een nieuwe
+    // versie niet goed op (geen ready() binnen 10 s), dan gaat de app terug naar de vorige en
+    // slaat hij die versie voortaan over.
+    LiveUpdate: {
+      readyTimeout: 10000,
+      autoDeleteBundles: true,
+      autoBlockRolledBackBundles: true,
+    },
   },
 };
 

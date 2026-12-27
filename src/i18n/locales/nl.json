@@ -571,5 +571,13 @@
   "premium.try.banner": "{count, plural, one {# premium-vorm wordt} other {# premium-vormen worden}} niet opgeslagen",
   "premium.try.more": "Premium",
   "premium.usage": "{count} van {limit} gratis patronen gebruikt",
-  "premium.what.title": "Wat premium je geeft"
+  "premium.what.title": "Wat premium je geeft",
+  "update.ready.title": "Nieuwe versie",
+  "update.ready.text": "Er is een nieuwe versie van Stitchify. Nu herstarten? Je werk is opgeslagen. Kies je Later, dan krijg je de nieuwe versie de volgende keer dat je de app opent.",
+  "update.ready.restart": "Nu herstarten",
+  "update.ready.later": "Later",
+  "update.native.title": "Nieuwe app nodig",
+  "update.native.text": "Er is een nieuwe versie van Stitchify die je niet automatisch kunt krijgen. Installeer de nieuwste versie van de app.",
+  "update.native.ok": "Oké",
+  "account.version": "Versie {version}"
 }

@@ -17,6 +17,7 @@ import BlockedUsersSection from './account/BlockedUsersSection';
 import DeleteAccountSection from './account/DeleteAccountSection';
 import { usePremium } from './premium/PremiumProvider';
 import { FREE_DESIGN_LIMIT } from './premium/limits';
+import { APP_BUILD } from './appVersion';
 
 // Accountpagina: alleen bereikbaar via RequireAuth, dus `user` is hier altijd gezet.
 const Account = () => {
@@ -258,6 +259,9 @@ const Account = () => {
             </section>
 
             <DeleteAccountSection />
+
+            {/* Welke versie draait (in de app soms een live update, zie native/liveUpdate.ts). */}
+            <p className="account-version">{t('account.version', { version: APP_BUILD })}</p>
 
             <AppDialog open={passwordDialogOpen} onClose={closePasswordDialog} maxWidth="xs">
                 <DialogContent sx={{ padding: 4 }}>
