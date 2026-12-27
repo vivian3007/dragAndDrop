@@ -19,6 +19,7 @@ import UpdatePrompt from './native/UpdatePrompt';
 import 'react-toastify/dist/ReactToastify.css';
 import LegalPage from './legal/LegalPage';
 import PremiumPage from './premium/PremiumPage';
+import SupportPage from './support/SupportPage';
 
 // Pagina's met three.js (editor, patroon met 3D-preview) pas laden als je ze opent: three.js
 // en react-three-fiber zijn samen het grootste deel van de bundel.
@@ -57,6 +58,7 @@ export default function App() {
                     <Route path="/privacy" element={<LegalPage kind="privacy" />} />
                     <Route path="/voorwaarden" element={<LegalPage kind="terms" />} />
                     <Route path="/terms" element={<LegalPage kind="terms" />} />
+                    <Route path="/support" element={<SupportPage />} />
                 </Routes>
             </Box>
             <BottomTabBar />

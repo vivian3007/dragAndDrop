@@ -8,13 +8,17 @@ import ShapeIcon from '../ShapeIcon';
 import { usePremium } from './PremiumProvider';
 import { FREE_DESIGN_LIMIT } from './limits';
 import PremiumBenefits from './PremiumBenefits';
+import PremiumPurchase from './PremiumPurchase';
+import { purchasesAvailable } from './purchases';
 
-// /premium: wat gratis is, wat premium je geeft, en je eigen status. Kopen kan nog niet; testers
-// krijgen premium van de beheerder (zie README, "Een tester premium geven").
+// /premium: wat gratis is, wat premium je geeft, en je eigen status. Kopen kan in de iPhone-app
+// (PremiumPurchase); testers krijgen premium van de beheerder (zie README, "Een tester premium
+// geven").
 const PremiumPage = () => {
     const t = useT();
     const intl = useIntl();
-    const { loading, isPremium, source, until, designCount } = usePremium();
+    const { loading, isPremium, source, until, willRenew, designCount } = usePremium();
+    const canBuy = purchasesAvailable();
     const premiumShapes = PALETTE_SHAPE_TYPES.filter(isPremiumShape);
     const basicShapes = PALETTE_SHAPE_TYPES.filter((type) => BASIC_SHAPE_TYPES.includes(type));
 
@@ -40,10 +44,11 @@ const PremiumPage = () => {
                         />
                         {until && (
                             <p className="account-note">
-                                {t('premium.status.until', { date: intl.formatDate(until, { day: 'numeric', month: 'long', year: 'numeric' }) })}
+                                {t(willRenew ? 'premium.status.renews' : 'premium.status.until', { date: intl.formatDate(until, { day: 'numeric', month: 'long', year: 'numeric' }) })}
                             </p>
                         )}
                         <p className="account-note">{t('premium.status.thanks')}</p>
+                        {canBuy && <PremiumPurchase />}
                     </>
                 ) : (
                     <>
@@ -64,7 +69,7 @@ const PremiumPage = () => {
                         </div>
                     ))}
                 </div>
-                {!isPremium && <p className="premium-soon">{t('premium.soon')}</p>}
+                {!isPremium && (canBuy ? <PremiumPurchase /> : <p className="premium-soon">{t('premium.soon')}</p>)}
             </section>
 
             <section className="account-section">

@@ -211,6 +211,20 @@ await check('extra velden: geweigerd', () => denied(report(bob, { email: 'x' }))
 await check('te lange toelichting: geweigerd', () => denied(report(bob, { details: 'x'.repeat(1001) })));
 await check('meldingen lezen: geweigerd', () => denied(getDocs(collection(bob.db, 'reports'))));
 
+console.log('\nBugs melden');
+const bugReport = (who, data) => setDoc(doc(collection(who.db, 'bugReports')), {
+    description: 'Opslaan lukt niet', contactOk: true, page: '/home', appBuild: '20270101-abc', platform: 'ios',
+    userAgent: 'Mozilla/5.0', screen: '390x844@3', language: 'nl', reporterUid: 'bob', createdAt: serverTimestamp(), ...data,
+});
+await check('Bob mag een bug melden', () => allowed(bugReport(bob, {})));
+await check('bug melden zonder in te loggen: geweigerd', () => denied(bugReport(anon, { reporterUid: 'bob' })));
+await check('bug melden op andermans naam: geweigerd', () => denied(bugReport(bob, { reporterUid: 'carol' })));
+await check('lege bugmelding: geweigerd', () => denied(bugReport(bob, { description: '' })));
+await check('te lange bugmelding: geweigerd', () => denied(bugReport(bob, { description: 'x'.repeat(2001) })));
+await check('onbekend platform: geweigerd', () => denied(bugReport(bob, { platform: 'windows' })));
+await check('bugmelding met extra velden: geweigerd', () => denied(bugReport(bob, { email: 'bob@test.nl' })));
+await check('bugmeldingen lezen: geweigerd', () => denied(getDocs(collection(bob.db, 'bugReports'))));
+
 console.log('\nVormen (als Bob)');
 await check('mag geen vorm aan andermans ontwerp toevoegen', () => denied(setDoc(doc(bob.db, 'shapes/s2'), { amigurumi_id: 'a1', type: 'Sphere' })));
 await check('mag andermans vorm niet wijzigen', () => denied(updateDoc(doc(bob.db, 'shapes/s1'), { x: 5 })));

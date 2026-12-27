@@ -315,6 +315,26 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
+    // Bugmeldingen (src/support/BugReportDialog.tsx): iedereen die is ingelogd mag er een
+    // indienen, op eigen naam, met alleen deze velden. Lezen en afhandelen doet de beheerder in
+    // de Firebase-console. Achteraf wijzigen kan niet.
+    match /bugReports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['description', 'contactOk', 'page', 'appBuild', 'platform', 'userAgent', 'screen', 'language', 'reporterUid', 'createdAt'])
+        && request.resource.data.reporterUid == myUid()
+        && request.resource.data.description is string
+        && request.resource.data.description.size() > 0 && request.resource.data.description.size() <= 2000
+        && request.resource.data.contactOk is bool
+        && request.resource.data.page is string && request.resource.data.page.size() <= 200
+        && request.resource.data.appBuild is string && request.resource.data.appBuild.size() <= 64
+        && request.resource.data.platform in ['web', 'ios', 'android']
+        && request.resource.data.userAgent is string && request.resource.data.userAgent.size() <= 500
+        && request.resource.data.screen is string && request.resource.data.screen.size() <= 32
+        && request.resource.data.language is string && request.resource.data.language.size() <= 10
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
     // Foto's die na het verwijderen van een account nog bij Cloudinary staan. De app kan daar
     // zelf niets verwijderen; de beheerder haalt ze weg en verwijdert daarna dit document
     // (zie README, "Account verwijderen"). Alleen aanmaken, met enkel de foto-adressen.

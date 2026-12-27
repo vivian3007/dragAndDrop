@@ -43,6 +43,8 @@
       </array>
     </dict>
 	</dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Stitchify gebruikt de camera om foto's van je ontwerpen en gemaakte werk toe te voegen.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

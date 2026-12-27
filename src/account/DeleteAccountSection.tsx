@@ -6,6 +6,7 @@ import { logOut, useAuth } from '../auth/AuthProvider';
 import { authErrorKey, errorCode } from '../auth/authErrors';
 import { useT } from '../i18n/LanguageProvider';
 import { deleteAccount } from './deleteAccount';
+import { usePremium } from '../premium/PremiumProvider';
 
 // Onderaan de accountpagina: je account en alles wat erbij hoort definitief verwijderen
 // (verplicht voor de app stores, en een recht onder de AVG). Vraagt om je wachtwoord en een
@@ -13,6 +14,9 @@ import { deleteAccount } from './deleteAccount';
 const DeleteAccountSection = () => {
     const t = useT();
     const { user, username } = useAuth();
+    // Een abonnement bij Apple stopt niet als je je account verwijdert: dat zeg je daar op.
+    const { source, willRenew } = usePremium();
+    const hasSubscription = source === 'revenuecat' && willRenew;
     const [open, setOpen] = useState(false);
     const [password, setPassword] = useState('');
     const [confirmed, setConfirmed] = useState(false);
@@ -70,6 +74,7 @@ const DeleteAccountSection = () => {
                         <li>{t('account.delete.item.account')}</li>
                     </ul>
                     <Typography sx={{ mb: 2, fontSize: 'var(--fs-sm)', opacity: 0.85 }}>{t('account.delete.stays')}</Typography>
+                    {hasSubscription && <Alert severity="warning" sx={{ mb: 2 }}>{t('account.delete.subscription')}</Alert>}
                     <form onSubmit={handleDelete} className="account-form account-form--stacked">
                         <input type="email" name="username" autoComplete="username" value={user.email ?? ''} readOnly hidden />
                         <TextField

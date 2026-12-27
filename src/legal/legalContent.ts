@@ -2,7 +2,7 @@
 // Een blok is een alinea (string) of een opsomming (string[]).
 //
 // LET OP: dit is een zorgvuldig opgesteld concept dat aansluit op hoe de app werkt (Firebase,
-// Cloudinary, wat openbaar is), maar geen juridisch advies. Laat het nalezen voordat de app
+// Cloudinary, RevenueCat, wat openbaar is), maar geen juridisch advies. Laat het nalezen voordat de app
 // live gaat, en werk het bij als de app verandert (bv. analytics of een nieuwe dienst).
 
 export const LEGAL_CONTACT = {
@@ -10,7 +10,7 @@ export const LEGAL_CONTACT = {
     email: 'vivian.vlaanderen@gmail.com',
 };
 
-export const LEGAL_UPDATED = '2026-12-18';
+export const LEGAL_UPDATED = '2026-12-27';
 
 export type LegalSection = { heading: string; blocks: (string | string[])[] };
 export type LegalDocument = { title: string; intro: string; sections: LegalSection[] };
@@ -35,9 +35,10 @@ const nl: { privacy: LegalDocument; terms: LegalDocument } = {
                         'Account: je e-mailadres, je wachtwoord (versleuteld opgeslagen door Firebase Authentication; wij kunnen het niet inzien), je gebruikersnaam en de datum waarop je je account aanmaakte.',
                         "Wat je maakt: je ontwerpen (naam, tags, notities, vormen, kleuren en garen), foto's die je toevoegt aan een ontwerp of als gemaakte amigurumi, en de tekst bij die foto's.",
                         'Favorieten: welke ontwerpen jij favoriet hebt gemaakt. Dat is privé; anderen zien alleen hoe vaak een ontwerp favoriet is.',
-                        'Gratis of premium: of je premium hebt (en tot wanneer), en hoeveel eigen ontwerpen je hebt. Dat is privé; alleen jij ziet het.',
+                        'Gratis of premium: of je premium hebt (en tot wanneer, en of je abonnement automatisch verlengt), en hoeveel eigen ontwerpen je hebt. Dat is privé; alleen jij ziet het. Koop je premium in de iPhone-app, dan betaal je via Apple: wij krijgen je naam, adres en betaalgegevens niet te zien.',
                         'Volgen en blokkeren: wie jij volgt en wie jou volgt, en wie je geblokkeerd hebt (dat laatste is privé).',
                         'Meldingen: als je inhoud meldt, bewaren we de melding met je account erbij, zodat we hem kunnen afhandelen.',
+                        'Bugmeldingen: wat je beschrijft, met je account, de pagina waar je was, de versie van de app, je apparaat en browser, je schermgrootte en je taal, en of we je erover mogen mailen.',
                         'Technische gegevens: bij inloggen en gebruik verwerkt Firebase onder meer je IP-adres en gegevens over je apparaat en browser, voor de werking en beveiliging van de dienst.',
                         'Op je apparaat: je taalkeuze en een tijdelijke kopie (cache) van gegevens, zodat de app snel werkt. Die wordt gewist als je uitlogt.',
                     ],
@@ -49,6 +50,8 @@ const nl: { privacy: LegalDocument; terms: LegalDocument } = {
                     [
                         'Om de app te laten werken: je account, je ontwerpen, het maken van patronen, favorieten en volgen. Grondslag: de overeenkomst met jou (artikel 6 lid 1 sub b AVG).',
                         'Om de app veilig te houden: misbruik voorkomen, meldingen afhandelen en blokkeringen toepassen. Grondslag: ons gerechtvaardigd belang bij een veilige community (artikel 6 lid 1 sub f AVG).',
+                        'Om premium te leveren als je het koopt. Grondslag: de overeenkomst met jou (artikel 6 lid 1 sub b AVG).',
+                        'Om fouten op te lossen die je meldt, en je daarover te mailen als je dat aanvinkt. Grondslag: ons gerechtvaardigd belang bij een goed werkende app (artikel 6 lid 1 sub f AVG).',
                         'Om je e-mails te sturen die bij je account horen, zoals het bevestigen van je e-mailadres of het herstellen van je wachtwoord. Geen nieuwsbrieven of reclame.',
                     ],
                 ],
@@ -62,11 +65,13 @@ const nl: { privacy: LegalDocument; terms: LegalDocument } = {
             {
                 heading: '5. Diensten die we gebruiken',
                 blocks: [
-                    'We schakelen twee verwerkers in, met wie afspraken gelden over de bescherming van je gegevens:',
+                    'We schakelen deze verwerkers in, met wie afspraken gelden over de bescherming van je gegevens:',
                     [
-                        'Google Firebase (Google Ireland Ltd. / Google LLC): inloggen (Authentication) en het opslaan van je account en ontwerpen (Cloud Firestore).',
+                        'Google Firebase (Google Ireland Ltd. / Google LLC): inloggen (Authentication), het opslaan van je account en ontwerpen (Cloud Firestore) en het bijwerken van je premium-status (Cloud Functions).',
                         "Cloudinary Ltd.: het opslaan en tonen van foto's.",
+                        'RevenueCat, Inc.: het bijhouden van aankopen van premium in de iPhone-app. RevenueCat kent je alleen onder je account-id, niet onder je naam of e-mailadres.',
                     ],
+                    'Koop je premium in de iPhone-app, dan handelt Apple de betaling af. Daarvoor is Apple zelf verantwoordelijk, en geldt het privacybeleid van Apple.',
                     'Deze diensten kunnen gegevens verwerken in de Verenigde Staten. Die doorgifte is geregeld via het EU-VS Data Privacy Framework en/of de standaardcontractbepalingen van de Europese Commissie.',
                 ],
             },
@@ -77,6 +82,8 @@ const nl: { privacy: LegalDocument; terms: LegalDocument } = {
                         'Zolang je account bestaat, bewaren we je gegevens.',
                         "Verwijder je je account (via Accountinstellingen → Account verwijderen), dan worden je account, ontwerpen, foto-gegevens, favorieten, volgrelaties en blokkeringen direct uit onze database verwijderd. De foto-bestanden zelf staan bij Cloudinary; die verwijderen we binnen 30 dagen.",
                         'Meldingen bewaren we tot ze zijn afgehandeld en daarna nog maximaal een jaar, om herhaald misbruik te kunnen herkennen.',
+                        'Bugmeldingen bewaren we tot de fout is opgelost, en maximaal een jaar.',
+                        'Gegevens over aankopen bewaren Apple en RevenueCat zolang de wet (onder meer de fiscale bewaarplicht) dat vraagt.',
                         "Wat blijft: kopieën die anderen (met jouw toestemming) van je ontwerpen maakten, en foto's die anderen plaatsten van iets dat ze naar jouw patroon maakten. Die zijn van hen.",
                     ],
                 ],
@@ -162,25 +169,33 @@ const nl: { privacy: LegalDocument; terms: LegalDocument } = {
                 ],
             },
             {
-                heading: '7. Beschikbaarheid en aansprakelijkheid',
+                heading: '7. Premium',
+                blocks: [
+                    'Een groot deel van Stitchify is gratis. Met premium krijg je meer, zoals onbeperkt eigen patronen en alle vormen (zie de pagina Premium in de app). Premium koop je in de iPhone-app via de App Store, als abonnement of eenmalige aankoop; de prijs en looptijd zie je voordat je koopt.',
+                    'De betaling loopt via je Apple ID. Een abonnement wordt automatisch verlengd voor dezelfde periode, tenzij je het minstens 24 uur voor het einde van de periode opzegt in de instellingen van je Apple ID. Na opzeggen houd je premium tot het einde van de periode die je al betaald hebt. Terugbetalingen vraag je aan bij Apple. Voor aankopen in de App Store gelden ook de voorwaarden van Apple.',
+                    'Loopt premium af, dan blijft alles wat je gemaakt hebt van jou en zichtbaar. Je kunt dan alleen geen nieuwe patronen maken boven de gratis limiet, en geen premium-vormen meer opslaan.',
+                ],
+            },
+            {
+                heading: '8. Beschikbaarheid en aansprakelijkheid',
                 blocks: [
                     'Stitchify wordt aangeboden zoals het is. We streven naar een goed werkende app, maar kunnen niet garanderen dat die altijd beschikbaar en foutloos is. Maak zelf een kopie van wat belangrijk voor je is. Voor zover de wet dat toestaat, zijn we niet aansprakelijk voor schade door het gebruik van de app of het (tijdelijk) niet beschikbaar zijn ervan.',
                 ],
             },
             {
-                heading: '8. Wijzigingen',
+                heading: '9. Wijzigingen',
                 blocks: [
                     'We kunnen deze voorwaarden aanpassen. De datum bovenaan laat zien wanneer dat voor het laatst gebeurde; bij belangrijke wijzigingen laten we het je in de app weten. Gebruik je de app daarna nog, dan gelden de nieuwe voorwaarden.',
                 ],
             },
             {
-                heading: '9. Toepasselijk recht',
+                heading: '10. Toepasselijk recht',
                 blocks: [
                     'Op deze voorwaarden is Nederlands recht van toepassing. Komen we er samen niet uit, dan is de bevoegde rechter in Nederland aan zet; als consument behoud je daarnaast de bescherming van het recht van het land waar je woont.',
                 ],
             },
             {
-                heading: '10. Contact',
+                heading: '11. Contact',
                 blocks: [`Vragen over deze voorwaarden? Mail naar ${email}.`],
             },
         ],
@@ -205,9 +220,10 @@ const en: { privacy: LegalDocument; terms: LegalDocument } = {
                         'Account: your email address, your password (stored encrypted by Firebase Authentication; we cannot see it), your username and the date you created your account.',
                         'What you make: your designs (name, tags, notes, shapes, colours and yarn), photos you add to a design or as a finished amigurumi, and the text with those photos.',
                         'Favourites: which designs you favourited. This is private; others only see how often a design was favourited.',
-                        'Free or premium: whether you have premium (and until when), and how many designs of your own you have. This is private; only you can see it.',
+                        'Free or premium: whether you have premium (and until when, and whether your subscription renews automatically), and how many designs of your own you have. This is private; only you can see it. If you buy premium in the iPhone app, you pay through Apple: we never see your name, address or payment details.',
                         'Following and blocking: who you follow and who follows you, and who you blocked (the latter is private).',
                         'Reports: if you report content, we keep the report together with your account so we can handle it.',
+                        'Bug reports: what you describe, with your account, the page you were on, the app version, your device and browser, your screen size and language, and whether we may email you about it.',
                         'Technical data: when you sign in and use the app, Firebase processes data such as your IP address and information about your device and browser, to run and secure the service.',
                         'On your device: your language choice and a temporary copy (cache) of data so the app is fast. It is cleared when you sign out.',
                     ],
@@ -219,6 +235,8 @@ const en: { privacy: LegalDocument; terms: LegalDocument } = {
                     [
                         'To run the app: your account, your designs, generating patterns, favourites and following. Legal basis: our agreement with you (Article 6(1)(b) GDPR).',
                         'To keep the app safe: preventing abuse, handling reports and applying blocks. Legal basis: our legitimate interest in a safe community (Article 6(1)(f) GDPR).',
+                        'To provide premium when you buy it. Legal basis: the agreement with you (Article 6(1)(b) GDPR).',
+                        'To fix bugs you report, and to email you about them if you allow it. Legal basis: our legitimate interest in a well-working app (Article 6(1)(f) GDPR).',
                         'To send emails that belong to your account, such as verifying your email address or resetting your password. No newsletters or advertising.',
                     ],
                 ],
@@ -232,11 +250,13 @@ const en: { privacy: LegalDocument; terms: LegalDocument } = {
             {
                 heading: '5. Services we use',
                 blocks: [
-                    'We use two processors, bound by agreements on protecting your data:',
+                    'We use these processors, bound by agreements on protecting your data:',
                     [
-                        'Google Firebase (Google Ireland Ltd. / Google LLC): sign-in (Authentication) and storing your account and designs (Cloud Firestore).',
+                        'Google Firebase (Google Ireland Ltd. / Google LLC): sign-in (Authentication), storing your account and designs (Cloud Firestore) and updating your premium status (Cloud Functions).',
                         'Cloudinary Ltd.: storing and showing photos.',
+                        'RevenueCat, Inc.: keeping track of premium purchases in the iPhone app. RevenueCat only knows you by your account id, not by your name or email address.',
                     ],
+                    'If you buy premium in the iPhone app, Apple handles the payment. Apple is responsible for that itself, and Apple\'s privacy policy applies.',
                     'These services may process data in the United States. Such transfers are covered by the EU-US Data Privacy Framework and/or the European Commission\'s standard contractual clauses.',
                 ],
             },
@@ -247,6 +267,8 @@ const en: { privacy: LegalDocument; terms: LegalDocument } = {
                         'We keep your data for as long as your account exists.',
                         'If you delete your account (Account settings → Delete account), your account, designs, photo records, favourites, follows and blocks are removed from our database immediately. The photo files themselves are stored at Cloudinary; we delete them within 30 days.',
                         'We keep reports until they are handled and for at most one year after that, to recognise repeated abuse.',
+                        'We keep bug reports until the bug is fixed, and for at most one year.',
+                        'Apple and RevenueCat keep purchase records for as long as the law (including tax rules) requires.',
                         'What remains: copies others made of your designs (with your permission) and photos others posted of something they made from your pattern. Those belong to them.',
                     ],
                 ],
@@ -328,25 +350,33 @@ const en: { privacy: LegalDocument; terms: LegalDocument } = {
                 ],
             },
             {
-                heading: '7. Availability and liability',
+                heading: '7. Premium',
+                blocks: [
+                    'Much of Stitchify is free. Premium gives you more, such as unlimited designs of your own and all shapes (see the Premium page in the app). You buy premium in the iPhone app through the App Store, as a subscription or a one-time purchase; you see the price and duration before you buy.',
+                    'Payment is charged to your Apple ID. A subscription renews automatically for the same period unless you cancel it at least 24 hours before the end of the period in your Apple ID settings. After cancelling you keep premium until the end of the period you already paid for. Refunds are requested from Apple. Purchases in the App Store are also subject to Apple\'s terms.',
+                    'If premium ends, everything you made stays yours and stays visible. You just can\'t create new designs beyond the free limit or save premium shapes anymore.',
+                ],
+            },
+            {
+                heading: '8. Availability and liability',
                 blocks: [
                     'Stitchify is provided as is. We aim for a well-working app but cannot guarantee it is always available and free of errors. Keep your own copy of anything important to you. To the extent permitted by law, we are not liable for damage resulting from using the app or from it being (temporarily) unavailable.',
                 ],
             },
             {
-                heading: '8. Changes',
+                heading: '9. Changes',
                 blocks: [
                     'We may change these terms. The date at the top shows when they were last changed; for important changes we will let you know in the app. If you keep using the app afterwards, the new terms apply.',
                 ],
             },
             {
-                heading: '9. Governing law',
+                heading: '10. Governing law',
                 blocks: [
                     'These terms are governed by Dutch law. If we cannot resolve a dispute together, the competent court in the Netherlands has jurisdiction; as a consumer you also keep the protection of the law of the country where you live.',
                 ],
             },
             {
-                heading: '10. Contact',
+                heading: '11. Contact',
                 blocks: [`Questions about these terms? Email ${email}.`],
             },
         ],

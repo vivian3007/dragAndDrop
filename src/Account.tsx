@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import LanguageSelect from './i18n/LanguageSelect';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert, Button, Chip, CircularProgress, DialogContent, IconButton, InputAdornment, TextField, Typography } from '@mui/material';
-import { ArrowBack, CheckCircle, ErrorOutline, GavelOutlined, WorkspacePremiumOutlined, LockOutlined, LockReset, Logout, PersonOutline, SaveOutlined, Visibility, VisibilityOff } from '@mui/icons-material';
+import { ArrowBack, BugReportOutlined, CheckCircle, HelpOutline, ErrorOutline, GavelOutlined, WorkspacePremiumOutlined, LockOutlined, LockReset, Logout, PersonOutline, SaveOutlined, Visibility, VisibilityOff } from '@mui/icons-material';
 import { EmailAuthProvider, reauthenticateWithCredential, sendEmailVerification, updatePassword } from 'firebase/auth';
 import { toast } from 'react-toastify';
 import { logOut, useAuth } from './auth/AuthProvider';
@@ -18,6 +18,7 @@ import DeleteAccountSection from './account/DeleteAccountSection';
 import { usePremium } from './premium/PremiumProvider';
 import { FREE_DESIGN_LIMIT } from './premium/limits';
 import { APP_BUILD } from './appVersion';
+import BugReportDialog from './support/BugReportDialog';
 
 // Accountpagina: alleen bereikbaar via RequireAuth, dus `user` is hier altijd gezet.
 const Account = () => {
@@ -41,6 +42,8 @@ const Account = () => {
     const [showPasswords, setShowPasswords] = useState(false);
     const [savingPassword, setSavingPassword] = useState(false);
     const [passwordError, setPasswordError] = useState<string | null>(null);
+
+    const [bugOpen, setBugOpen] = useState(false);
 
     useEffect(() => {
         setNewUsername(username ?? '');
@@ -249,6 +252,18 @@ const Account = () => {
             </section>
 
             <BlockedUsersSection />
+
+            <section className="account-section">
+                <h2><HelpOutline aria-hidden="true" />{t('support.sectionTitle')}</h2>
+                <p className="account-note">{t('support.sectionNote')}</p>
+                <div className="account-help-actions">
+                    <Button variant="outlined" startIcon={<BugReportOutlined />} onClick={() => setBugOpen(true)}>
+                        {t('bug.open')}
+                    </Button>
+                    <Button component={Link} to="/support" variant="text">{t('support.title')}</Button>
+                </div>
+            </section>
+            <BugReportDialog open={bugOpen} onClose={() => setBugOpen(false)} />
 
             <section className="account-section">
                 <h2><GavelOutlined aria-hidden="true" />{t('legal.sectionTitle')}</h2>

@@ -16,6 +16,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
 import MenuIcon from '@mui/icons-material/Menu';
 import {
+    BugReportOutlined,
     Check,
     Close,
     Favorite,
@@ -38,6 +39,7 @@ import { logOut, useAuth } from "./auth/AuthProvider";
 import { profilePath } from "./UserLink.tsx";
 import stitchifyLogo from "./assets/stitchify-logo.png";
 import { isLegalPath } from "./legal/legalPaths";
+import BugReportDialog from "./support/BugReportDialog";
 
 // Iconen gelijk aan de tabbalk van de app (native/BottomTabBar).
 const navLinks = [
@@ -61,6 +63,7 @@ function TopNavBar() {
     const navigate = useNavigate();
     const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
     const closeMenu = () => setMenuAnchor(null);
+    const [bugOpen, setBugOpen] = useState(false);
 
     const initial = (username || user?.email || '?').charAt(0).toUpperCase();
     const profileActive = !!username && location.pathname === profilePath(username);
@@ -187,12 +190,17 @@ function TopNavBar() {
                     <ListItemIcon><Settings fontSize="small" /></ListItemIcon>
                     {t('nav.settings')}
                 </MenuItem>
+                <MenuItem onClick={() => { closeMenu(); setBugOpen(true); }}>
+                    <ListItemIcon><BugReportOutlined fontSize="small" /></ListItemIcon>
+                    {t('bug.open')}
+                </MenuItem>
                 <Divider />
                 <MenuItem onClick={handleLogout}>
                     <ListItemIcon><Logout fontSize="small" /></ListItemIcon>
                     {t('account.logOut')}
                 </MenuItem>
             </Menu>
+            <BugReportDialog open={bugOpen} onClose={() => setBugOpen(false)} />
 
             {/* Uitklapmenu op smalle schermen: schuift van links in, met dezelfde iconen als
                 de tabbalk van de app en onderaan de taalkeuze als lijstje met vlaggen. */}

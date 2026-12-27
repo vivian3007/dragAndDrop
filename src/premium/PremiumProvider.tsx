@@ -3,19 +3,23 @@ import { doc, onSnapshot, Timestamp } from 'firebase/firestore';
 import { db } from '../../firebase-config.js';
 import { useAuth } from '../auth/AuthProvider';
 import { FREE_DESIGN_LIMIT } from './limits';
+import { identifyPurchaser } from './purchases';
 
 // Gratis of premium, en hoeveel eigen ontwerpen je hebt.
-//  - entitlements/{uid}: premium-status. Alleen de beheerder zet die (in de Firebase-console,
-//    voor testers; later ook RevenueCat). De app leest hem alleen.
+//  - entitlements/{uid}: premium-status. De beheerder zet die voor testers (in de Firebase-
+//    console); na een aankoop in de App Store doet de server het (functions/index.js). De app
+//    leest hem alleen.
 //  - usage/{uid}: teller van je eigen ontwerpen (src/designs/designWrites.ts houdt hem bij).
 // firestore.rules dwingt beide af; hier is het alleen om de app de juiste knoppen te laten tonen.
 
 type PremiumContextValue = {
     loading: boolean;
     isPremium: boolean;
-    // Waar het premium vandaan komt ('tester', later 'revenuecat'), en tot wanneer (of null).
+    // Waar het premium vandaan komt ('tester' of 'revenuecat' = gekocht), tot wanneer (of null),
+    // en of een abonnement daarna automatisch verlengt.
     source: string | null;
     until: Date | null;
+    willRenew: boolean;
     designCount: number;
     canCreateDesign: boolean;
 };
@@ -25,16 +29,22 @@ const PremiumContext = createContext<PremiumContextValue>({
     isPremium: false,
     source: null,
     until: null,
+    willRenew: false,
     designCount: 0,
     canCreateDesign: true,
 });
 
-type Entitlement = { premium: boolean; source: string | null; until: Date | null };
+type Entitlement = { premium: boolean; source: string | null; until: Date | null; willRenew: boolean };
 
 export function PremiumProvider({ children }: { children: React.ReactNode }) {
     const uid = useAuth().user?.uid;
     const [entitlement, setEntitlement] = useState<Entitlement | null | undefined>(undefined);
     const [designCount, setDesignCount] = useState<number | undefined>(undefined);
+
+    // Aankopen in de iPhone-app horen bij dit account (zie purchases.ts).
+    useEffect(() => {
+        identifyPurchaser(uid ?? null).catch((error) => console.error('RevenueCat instellen mislukt:', error));
+    }, [uid]);
 
     useEffect(() => {
         setEntitlement(undefined);
@@ -48,6 +58,7 @@ export function PremiumProvider({ children }: { children: React.ReactNode }) {
                     premium: data.premium === true,
                     source: typeof data.source === 'string' ? data.source : null,
                     until: data.until instanceof Timestamp ? data.until.toDate() : null,
+                    willRenew: data.willRenew === true,
                 } : null);
             },
             (error) => {
@@ -77,6 +88,7 @@ export function PremiumProvider({ children }: { children: React.ReactNode }) {
             isPremium,
             source: isPremium ? entitlement?.source ?? null : null,
             until: isPremium ? entitlement?.until ?? null : null,
+            willRenew: isPremium && !!entitlement?.willRenew,
             designCount: count,
             canCreateDesign: isPremium || count < FREE_DESIGN_LIMIT,
         };

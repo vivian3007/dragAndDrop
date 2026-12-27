@@ -35,6 +35,7 @@ De webversie staat daarna op https://stitchify-854f7.web.app. De links voor de a
 
 - Privacyverklaring: https://stitchify-854f7.web.app/privacy
 - Gebruiksvoorwaarden: https://stitchify-854f7.web.app/voorwaarden
+- Support-URL: https://stitchify-854f7.web.app/support
 
 De teksten staan in `src/legal/legalContent.ts` (Nederlands en Engels). Pas daar ook
 `LEGAL_UPDATED` aan als je ze wijzigt.
@@ -50,7 +51,8 @@ beveiligingsregels niet: je kunt alles zien en verwijderen.
 Zonder premium kun je maximaal 3 eigen patronen hebben (kopieën tellen mee) en alleen de
 basisvormen opslaan; premium-vormen kun je wel uitproberen in de editor. Dat staat in
 `firestore.rules` (`freeDesignLimit()`, `basicShape()`), in `src/premium/limits.ts` en in de
-vormdefinities (`premium: true` in `src/shapes/definitions/`). Kopen kan nog niet.
+vormdefinities (`premium: true` in `src/shapes/definitions/`). Kopen kan in de iPhone-app (zie
+hieronder); op Android en het web nog niet.
 
 **Een tester premium geven:** maak in Firestore een document in de collectie
 **`entitlements`** met als id de uid van de tester (te vinden onder Authentication):
@@ -75,6 +77,55 @@ node scripts/migrate-design-counts.mjs --apply    # echt (met back-up in backups
 
 Zie bovenin het script voor de sleutel (`GOOGLE_APPLICATION_CREDENTIALS`). Geef daarna jezelf
 premium als je meer dan 3 ontwerpen hebt.
+
+### Premium kopen (App Store)
+
+Kopen gaat met In-App Purchase van Apple, met **RevenueCat** ertussen (gratis tot $2.500
+omzet per maand). De app (`src/premium/purchases.ts`) koopt onder de Firebase-uid van de
+gebruiker; twee Cloud Functions (`functions/index.js`) zetten daarna `entitlements/{uid}`
+met `source: revenuecat`, `until` (einde van de periode) en `willRenew`:
+
+- `syncPremium`: de app roept hem aan na kopen en "Aankopen herstellen";
+- `revenuecatWebhook`: RevenueCat meldt verlengingen, opzeggingen en terugbetalingen.
+
+Een tester-premium blijft staan als er niets gekocht is; een aankoop gaat erboven.
+
+**Eenmalig instellen:**
+
+1. **App Store Connect:** maak de app aan, vul onder Business de overeenkomst voor betaalde
+   apps (Paid Apps Agreement), bank- en belastinggegevens in, en maak onder Monetization →
+   Subscriptions een groep met de abonnementen (bv. `premium_monthly`, `premium_yearly`).
+   Maak onder Users and Access → Integrations een **In-App Purchase-sleutel** (.p8).
+2. **RevenueCat** (app.revenuecat.com): nieuw project, voeg een App Store-app toe
+   (bundle-id `nl.vlaanderen.stitchify`, de .p8-sleutel). Maak een entitlement met id
+   **`premium`**, koppel de producten eraan, en zet ze in het offering `default` (current).
+   Zet onder App Store Server Notifications de URL die RevenueCat geeft in App Store Connect.
+3. **Firebase:** zet het project op het **Blaze**-abonnement (nodig voor Cloud Functions;
+   dit gebruik valt ruim in het gratis deel, zet wel een budgetmelding aan) en sla de
+   geheimen op:
+   ```sh
+   npx firebase-tools functions:secrets:set REVENUECAT_SECRET_KEY    # RevenueCat: API keys → Secret API key (v1)
+   npx firebase-tools functions:secrets:set REVENUECAT_WEBHOOK_AUTH  # zelf verzonnen lange willekeurige tekst
+   npx firebase-tools deploy --only functions
+   ```
+4. **Webhook:** RevenueCat → Integrations → Webhooks: URL van `revenuecatWebhook` (staat in de
+   uitvoer van de deploy, `https://europe-west1-stitchify-854f7.cloudfunctions.net/revenuecatWebhook`),
+   Authorization header = dezelfde tekst als `REVENUECAT_WEBHOOK_AUTH`.
+5. **App:** zet de publieke Apple-sleutel van RevenueCat (`appl_...`) in `.env.production`
+   als `VITE_REVENUECAT_IOS_KEY=appl_...` en bouw de app opnieuw. Zonder sleutel zijn de
+   koopknoppen uit.
+
+Testen kan met een **Sandbox-account** (App Store Connect → Users and Access → Sandbox) op
+een TestFlight- of Xcode-build; daar lopen abonnementen versneld af.
+
+### Bugmeldingen
+
+Gebruikers melden bugs via Instellingen → Bug melden, het accountmenu of `/support`. Ze
+komen in de collectie **`bugReports`**: de beschrijving, `reporterUid`, de pagina, de
+app-versie (`appBuild`), het platform, de user agent, de schermgrootte, de taal en of
+contact mag (`contactOk`). Het e-mailadres zoek je zo nodig op via de uid onder
+Authentication. Verwijder een melding als de bug is opgelost, en uiterlijk na een jaar (dat
+staat in de privacyverklaring).
 
 ### Meldingen afhandelen
 
