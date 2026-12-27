@@ -16,3 +16,6 @@ keystore.properties
 
 # Gebouwde app (npm run build): hoort niet in git, wordt bij elke build opnieuw gemaakt.
 dist
+
+# Cache van firebase deploy.
+.firebase/

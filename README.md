@@ -127,6 +127,21 @@ contact mag (`contactOk`). Het e-mailadres zoek je zo nodig op via de uid onder
 Authentication. Verwijder een melding als de bug is opgelost, en uiterlijk na een jaar (dat
 staat in de privacyverklaring).
 
+**Per mail:** de Cloud Function `mailBugReport` (`functions/index.js`) mailt elke nieuwe
+melding naar vivian.vlaanderen@gmail.com, via Gmail. Mag de melder gemaild worden, dan gaat
+"Beantwoorden" direct naar hem of haar. Eenmalig instellen (Firebase moet op Blaze staan,
+zie hierboven):
+
+1. Zet tweestapsverificatie aan voor het Google-account, en maak een **app-wachtwoord** op
+   https://myaccount.google.com/apppasswords (naam bv. "Stitchify").
+2. Sla het op en deploy:
+   ```sh
+   npx firebase-tools functions:secrets:set GMAIL_APP_PASSWORD     # het app-wachtwoord, zonder spaties
+   npx firebase-tools deploy --only functions
+   ```
+
+Komt er geen mail, kijk dan in de Firebase-console bij Functions → Logs.
+
 ### Meldingen afhandelen
 
 Gemelde ontwerpen, foto's en gebruikers komen in de collectie **`reports`**:

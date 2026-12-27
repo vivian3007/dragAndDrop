@@ -1,4 +1,5 @@
-// Cloud Functions van Stitchify: premium kopen via de App Store, met RevenueCat ertussen.
+// Cloud Functions van Stitchify: premium kopen via de App Store (met RevenueCat ertussen), en
+// een mail bij elke bugmelding (onderaan).
 //
 // De app koopt met de RevenueCat-plugin (src/premium/purchases.ts), met de Firebase-uid als
 // app-user-id. Wie premium is, staat in entitlements/{uid}; dat document kan de app zelf
@@ -11,11 +12,15 @@
 // Instellen en deployen: zie README, "Premium kopen (App Store)".
 import { timingSafeEqual } from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
+import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { defineSecret } from 'firebase-functions/params';
 import { logger } from 'firebase-functions';
+import nodemailer from 'nodemailer';
+import { bugReportMail } from './bugMail.js';
 import { isFirebaseUid, nextEntitlement, premiumFromSubscriber, uidsFromEvent } from './premium.js';
 
 initializeApp();
@@ -88,4 +93,34 @@ export const revenuecatWebhook = onRequest({ secrets: [REVENUECAT_SECRET_KEY, RE
         logger.error('Webhook mislukt', { type: event?.type, uids, error: String(error) });
         res.status(500).send('Mislukt');
     }
+});
+
+// --- Bugmeldingen per mail ---------------------------------------------------------------
+// Bij elke nieuwe bugmelding (src/support/BugReportDialog.tsx) een mail aan de beheerder, via
+// Gmail. Mag de melder gemaild worden, dan gaat "Beantwoorden" direct naar hem of haar.
+// GMAIL_APP_PASSWORD: een app-wachtwoord van dit Gmail-account (zie README, "Bugmeldingen").
+const BUG_MAIL_ADDRESS = 'vivian.vlaanderen@gmail.com';
+const GMAIL_APP_PASSWORD = defineSecret('GMAIL_APP_PASSWORD');
+
+export const mailBugReport = onDocumentCreated({ document: 'bugReports/{reportId}', secrets: [GMAIL_APP_PASSWORD] }, async (event) => {
+    const data = event.data?.data();
+    if (!data) return;
+    const report = { ...data, createdAt: data.createdAt?.toDate?.() ?? null };
+
+    const reporter = { username: null, email: null };
+    try {
+        reporter.username = (await getFirestore().doc(`users/${report.reporterUid}`).get()).data()?.username ?? null;
+        if (report.contactOk) reporter.email = (await getAuth().getUser(report.reporterUid)).email ?? null;
+    } catch (error) {
+        logger.warn('Melder niet gevonden', { uid: report.reporterUid, error: String(error) });
+    }
+
+    const mail = bugReportMail(event.params.reportId, report, reporter);
+    const transport = nodemailer.createTransport({
+        service: 'gmail',
+        auth: { user: BUG_MAIL_ADDRESS, pass: GMAIL_APP_PASSWORD.value() },
+    });
+    // Een fout hier logt Cloud Functions; de melding zelf staat dan nog gewoon in Firestore.
+    await transport.sendMail({ from: `Stitchify <${BUG_MAIL_ADDRESS}>`, to: BUG_MAIL_ADDRESS, ...mail });
+    logger.info('Bugmelding gemaild', { reportId: event.params.reportId });
 });
