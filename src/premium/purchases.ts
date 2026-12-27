@@ -1,10 +1,9 @@
 import { Capacitor } from '@capacitor/core';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app } from '../../firebase-config.js';
+import { apiPost } from '../api';
 
 // Premium kopen in de iPhone-app, via In-App Purchase van Apple met RevenueCat ertussen.
-// RevenueCat kent de gebruiker onder zijn Firebase-uid. Na een aankoop zet de Cloud Function
-// syncPremium (functions/index.js) entitlements/{uid}; PremiumProvider ziet dat vanzelf.
+// RevenueCat kent de gebruiker onder zijn Firebase-uid. Na een aankoop zet de Worker
+// (/premium/sync, worker/src/index.js) entitlements/{uid}; PremiumProvider ziet dat vanzelf.
 // Op het web en Android kan kopen (nog) niet: purchasesAvailable() is daar false.
 //
 // VITE_REVENUECAT_IOS_KEY: de publieke Apple-sleutel van RevenueCat (Project settings → API
@@ -73,10 +72,9 @@ export async function loadPackages(): Promise<PremiumPackage[]> {
 // komt het alsnog via de webhook van RevenueCat (meestal binnen een minuut).
 async function syncWithServer(): Promise<boolean | null> {
     try {
-        const sync = httpsCallable<void, { premium: boolean }>(getFunctions(app, 'europe-west1'), 'syncPremium');
-        return (await sync()).data.premium;
+        return (await apiPost<{ premium: boolean }>('/premium/sync'))?.premium ?? null;
     } catch (error) {
-        console.error('syncPremium mislukt:', error);
+        console.error('premium/sync mislukt:', error);
         return null;
     }
 }

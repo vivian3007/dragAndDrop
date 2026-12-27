@@ -1,4 +1,4 @@
-// De mail aan de beheerder bij een nieuwe bugmelding (functions/index.js, mailBugReport).
+// De mail aan de beheerder bij een nieuwe bugmelding (worker/src/index.js, /bug-report/notify).
 // Zonder Firebase-imports, zodat het los te testen is (bugMail.test.js, via npm test).
 
 const PROJECT_ID = 'stitchify-854f7';

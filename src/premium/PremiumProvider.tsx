@@ -7,7 +7,7 @@ import { identifyPurchaser } from './purchases';
 
 // Gratis of premium, en hoeveel eigen ontwerpen je hebt.
 //  - entitlements/{uid}: premium-status. De beheerder zet die voor testers (in de Firebase-
-//    console); na een aankoop in de App Store doet de server het (functions/index.js). De app
+//    console); na een aankoop in de App Store doet de Worker het (worker/src/index.js). De app
 //    leest hem alleen.
 //  - usage/{uid}: teller van je eigen ontwerpen (src/designs/designWrites.ts houdt hem bij).
 // firestore.rules dwingt beide af; hier is het alleen om de app de juiste knoppen te laten tonen.

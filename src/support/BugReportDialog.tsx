@@ -9,9 +9,11 @@ import AppDialog from '../AppDialog';
 import { useAuth } from '../auth/AuthProvider';
 import { useLanguage, useT } from '../i18n/LanguageProvider';
 import { BUG_DESCRIPTION_MAX, bugReportContext } from './bugReport';
+import { apiPost } from '../api';
 
 // Een bug melden. Komt in de collectie `bugReports`, die alleen de beheerder in de
-// Firebase-console kan lezen (zie README, "Bugmeldingen").
+// Firebase-console kan lezen (zie README, "Bugmeldingen"). Daarna mailt de Worker hem naar de
+// beheerder; lukt dat niet, dan staat de melding er toch.
 const BugReportDialog = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
     const t = useT();
     const { locale } = useLanguage();
@@ -36,13 +38,14 @@ const BugReportDialog = ({ open, onClose }: { open: boolean; onClose: () => void
         setSending(true);
         setError(false);
         try {
-            await addDoc(collection(db, 'bugReports'), {
+            const ref = await addDoc(collection(db, 'bugReports'), {
                 description: description.trim().slice(0, BUG_DESCRIPTION_MAX),
                 contactOk,
                 ...bugReportContext(pathname, locale),
                 reporterUid: uid,
                 createdAt: serverTimestamp(),
             });
+            apiPost('/bug-report/notify', { id: ref.id }).catch((err) => console.error('Bugmelding mailen mislukt:', err));
             toast.success(t('bug.sent'));
             setSending(false);
             close();

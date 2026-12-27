@@ -9,4 +9,6 @@ interface ImportMetaEnv {
     readonly VITE_UPDATE_URL?: string;
     // Publieke Apple-sleutel van RevenueCat (appl_...): zonder is kopen in de iPhone-app uit.
     readonly VITE_REVENUECAT_IOS_KEY?: string;
+    // Adres van de Cloudflare Worker (src/api.ts); zonder geen premium-sync en geen bug-mails.
+    readonly VITE_API_URL?: string;
 }

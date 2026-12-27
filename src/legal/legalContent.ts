@@ -2,7 +2,7 @@
 // Een blok is een alinea (string) of een opsomming (string[]).
 //
 // LET OP: dit is een zorgvuldig opgesteld concept dat aansluit op hoe de app werkt (Firebase,
-// Cloudinary, RevenueCat, wat openbaar is), maar geen juridisch advies. Laat het nalezen voordat de app
+// Cloudinary, Cloudflare, Resend, RevenueCat, wat openbaar is), maar geen juridisch advies. Laat het nalezen voordat de app
 // live gaat, en werk het bij als de app verandert (bv. analytics of een nieuwe dienst).
 
 export const LEGAL_CONTACT = {
@@ -38,7 +38,7 @@ const nl: { privacy: LegalDocument; terms: LegalDocument } = {
                         'Gratis of premium: of je premium hebt (en tot wanneer, en of je abonnement automatisch verlengt), en hoeveel eigen ontwerpen je hebt. Dat is privé; alleen jij ziet het. Koop je premium in de iPhone-app, dan betaal je via Apple: wij krijgen je naam, adres en betaalgegevens niet te zien.',
                         'Volgen en blokkeren: wie jij volgt en wie jou volgt, en wie je geblokkeerd hebt (dat laatste is privé).',
                         'Meldingen: als je inhoud meldt, bewaren we de melding met je account erbij, zodat we hem kunnen afhandelen.',
-                        'Bugmeldingen: wat je beschrijft, met je account, de pagina waar je was, de versie van de app, je apparaat en browser, je schermgrootte en je taal, en of we je erover mogen mailen. Een bugmelding komt ook als e-mail bij ons binnen (via Gmail van Google).',
+                        'Bugmeldingen: wat je beschrijft, met je account, de pagina waar je was, de versie van de app, je apparaat en browser, je schermgrootte en je taal, en of we je erover mogen mailen. Een bugmelding komt ook als e-mail bij ons binnen.',
                         'Technische gegevens: bij inloggen en gebruik verwerkt Firebase onder meer je IP-adres en gegevens over je apparaat en browser, voor de werking en beveiliging van de dienst.',
                         'Op je apparaat: je taalkeuze en een tijdelijke kopie (cache) van gegevens, zodat de app snel werkt. Die wordt gewist als je uitlogt.',
                     ],
@@ -67,9 +67,11 @@ const nl: { privacy: LegalDocument; terms: LegalDocument } = {
                 blocks: [
                     'We schakelen deze verwerkers in, met wie afspraken gelden over de bescherming van je gegevens:',
                     [
-                        'Google Firebase (Google Ireland Ltd. / Google LLC): inloggen (Authentication), het opslaan van je account en ontwerpen (Cloud Firestore) en het bijwerken van je premium-status (Cloud Functions).',
+                        'Google Firebase (Google Ireland Ltd. / Google LLC): inloggen (Authentication), het opslaan van je account en ontwerpen (Cloud Firestore).',
                         "Cloudinary Ltd.: het opslaan en tonen van foto's.",
                         'RevenueCat, Inc.: het bijhouden van aankopen van premium in de iPhone-app. RevenueCat kent je alleen onder je account-id, niet onder je naam of e-mailadres.',
+                        'Cloudflare, Inc.: onze server (een Cloudflare Worker), die je premium-status bijwerkt na een aankoop en bugmeldingen doorstuurt.',
+                        'Resend (Plus Five Five, Inc.): het per e-mail naar ons doorsturen van bugmeldingen.',
                     ],
                     'Koop je premium in de iPhone-app, dan handelt Apple de betaling af. Daarvoor is Apple zelf verantwoordelijk, en geldt het privacybeleid van Apple.',
                     'Deze diensten kunnen gegevens verwerken in de Verenigde Staten. Die doorgifte is geregeld via het EU-VS Data Privacy Framework en/of de standaardcontractbepalingen van de Europese Commissie.',
@@ -223,7 +225,7 @@ const en: { privacy: LegalDocument; terms: LegalDocument } = {
                         'Free or premium: whether you have premium (and until when, and whether your subscription renews automatically), and how many designs of your own you have. This is private; only you can see it. If you buy premium in the iPhone app, you pay through Apple: we never see your name, address or payment details.',
                         'Following and blocking: who you follow and who follows you, and who you blocked (the latter is private).',
                         'Reports: if you report content, we keep the report together with your account so we can handle it.',
-                        'Bug reports: what you describe, with your account, the page you were on, the app version, your device and browser, your screen size and language, and whether we may email you about it. A bug report also reaches us by email (through Gmail by Google).',
+                        'Bug reports: what you describe, with your account, the page you were on, the app version, your device and browser, your screen size and language, and whether we may email you about it. A bug report also reaches us by email.',
                         'Technical data: when you sign in and use the app, Firebase processes data such as your IP address and information about your device and browser, to run and secure the service.',
                         'On your device: your language choice and a temporary copy (cache) of data so the app is fast. It is cleared when you sign out.',
                     ],
@@ -252,9 +254,11 @@ const en: { privacy: LegalDocument; terms: LegalDocument } = {
                 blocks: [
                     'We use these processors, bound by agreements on protecting your data:',
                     [
-                        'Google Firebase (Google Ireland Ltd. / Google LLC): sign-in (Authentication), storing your account and designs (Cloud Firestore) and updating your premium status (Cloud Functions).',
+                        'Google Firebase (Google Ireland Ltd. / Google LLC): sign-in (Authentication), storing your account and designs (Cloud Firestore).',
                         'Cloudinary Ltd.: storing and showing photos.',
                         'RevenueCat, Inc.: keeping track of premium purchases in the iPhone app. RevenueCat only knows you by your account id, not by your name or email address.',
+                        'Cloudflare, Inc.: our server (a Cloudflare Worker), which updates your premium status after a purchase and forwards bug reports.',
+                        'Resend (Plus Five Five, Inc.): forwarding bug reports to us by email.',
                     ],
                     'If you buy premium in the iPhone app, Apple handles the payment. Apple is responsible for that itself, and Apple\'s privacy policy applies.',
                     'These services may process data in the United States. Such transfers are covered by the EU-US Data Privacy Framework and/or the European Commission\'s standard contractual clauses.',

@@ -1,0 +1,17 @@
+# Cloudflare Worker van Stitchify (src/index.js). Deployen: zie README, "Server (Cloudflare Worker)".
+name = "stitchify-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "stitchify-854f7"
+BUG_MAIL_TO = "vivian.vlaanderen@gmail.com"
+# Waar de app vandaan mag bellen: de website, de iPhone-app (capacitor://localhost), de
+# Android-app (https://localhost) en vite dev.
+ALLOWED_ORIGINS = "https://stitchify-854f7.web.app,https://stitchify-854f7.firebaseapp.com,capacitor://localhost,https://localhost,http://localhost:5173,http://localhost:5174"
+
+# Geheimen (npx wrangler secret put <NAAM>), niet in dit bestand:
+#   FIREBASE_SERVICE_ACCOUNT   de hele JSON van een service-account-sleutel van Firebase
+#   REVENUECAT_SECRET_KEY      RevenueCat: API keys → Secret API key (v1)
+#   REVENUECAT_WEBHOOK_AUTH    zelf verzonnen; ook in RevenueCat → Webhooks → Authorization header
+#   RESEND_API_KEY             Resend: API Keys

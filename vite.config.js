@@ -45,7 +45,7 @@ export default defineConfig({
   },
   // Unit tests (npm test). De emulatortests in scripts/ draaien apart: npm run test:emulator.
   test: {
-    include: ['src/**/*.test.ts', 'functions/**/*.test.js'],
+    include: ['src/**/*.test.ts', 'worker/src/**/*.test.js'],
   },
   build: {
     rollupOptions: {

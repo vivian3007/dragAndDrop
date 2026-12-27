@@ -78,17 +78,60 @@ node scripts/migrate-design-counts.mjs --apply    # echt (met back-up in backups
 Zie bovenin het script voor de sleutel (`GOOGLE_APPLICATION_CREDENTIALS`). Geef daarna jezelf
 premium als je meer dan 3 ontwerpen hebt.
 
+### Server (Cloudflare Worker)
+
+De app draait op het gratis **Spark**-abonnement van Firebase: er zijn geen Cloud Functions.
+Wat de app niet zelf mag of kan, doet een **Cloudflare Worker** (`worker/`, gratis tot
+100.000 verzoeken per dag):
+
+- `POST /premium/sync`: na kopen of "Aankopen herstellen" in de iPhone-app;
+- `POST /premium/webhook`: RevenueCat meldt verlengingen, opzeggingen en terugbetalingen;
+- `POST /bug-report/notify`: mailt een nieuwe bugmelding (via **Resend**) naar de beheerder.
+
+De app roept hem aan met het ID-token van Firebase (`src/api.ts`); de Worker schrijft in
+Firestore met een service-account, via de REST-API. Tests: `npm test` (`worker/src/*.test.js`).
+
+**Eenmalig instellen:**
+
+1. **Cloudflare:** maak een (gratis) account op dash.cloudflare.com, en log in vanuit de
+   map `worker/`:
+   ```sh
+   cd worker
+   npm install
+   npx wrangler login
+   ```
+2. **Service-account:** Firebase-console → Projectinstellingen → Serviceaccounts → *Nieuwe
+   privésleutel genereren* (een aparte sleutel voor de Worker, zodat je hem los kunt
+   intrekken). Zet hem in de Worker en verwijder daarna het gedownloade bestand:
+   ```powershell
+   Get-Content pad\naar\sleutel.json -Raw | npx wrangler secret put FIREBASE_SERVICE_ACCOUNT
+   ```
+3. **Resend:** maak een (gratis) account op resend.com **met vivian.vlaanderen@gmail.com**
+   (zonder eigen domein mag Resend alleen naar het adres van je account mailen), maak onder
+   API Keys een sleutel met *Sending access*, en:
+   ```sh
+   npx wrangler secret put RESEND_API_KEY
+   ```
+4. **RevenueCat** (zie hieronder, kan ook later):
+   ```sh
+   npx wrangler secret put REVENUECAT_SECRET_KEY     # RevenueCat: API keys → Secret API key (v1)
+   npx wrangler secret put REVENUECAT_WEBHOOK_AUTH   # zelf verzonnen lange willekeurige tekst
+   ```
+5. **Deployen:** `npx wrangler deploy`. Het adres staat in de uitvoer
+   (`https://stitchify-api.<jouw-naam>.workers.dev`).
+6. **App:** zet dat adres in `.env.production` als `VITE_API_URL=https://stitchify-api....workers.dev`,
+   en daarna `npm run deploy:web` (en de iPhone-app opnieuw bouwen). Zonder adres werken
+   bugmeldingen wel, maar komt er geen mail en wordt premium alleen via de webhook bijgewerkt.
+
+Logs bekijken: `npx wrangler tail`, of in het Cloudflare-dashboard bij de Worker → Logs.
+
 ### Premium kopen (App Store)
 
 Kopen gaat met In-App Purchase van Apple, met **RevenueCat** ertussen (gratis tot $2.500
 omzet per maand). De app (`src/premium/purchases.ts`) koopt onder de Firebase-uid van de
-gebruiker; twee Cloud Functions (`functions/index.js`) zetten daarna `entitlements/{uid}`
-met `source: revenuecat`, `until` (einde van de periode) en `willRenew`:
-
-- `syncPremium`: de app roept hem aan na kopen en "Aankopen herstellen";
-- `revenuecatWebhook`: RevenueCat meldt verlengingen, opzeggingen en terugbetalingen.
-
-Een tester-premium blijft staan als er niets gekocht is; een aankoop gaat erboven.
+gebruiker; de Worker zet daarna `entitlements/{uid}` met `source: revenuecat`, `until` (einde
+van de periode) en `willRenew`. Een tester-premium blijft staan als er niets gekocht is; een
+aankoop gaat erboven.
 
 **Eenmalig instellen:**
 
@@ -100,17 +143,10 @@ Een tester-premium blijft staan als er niets gekocht is; een aankoop gaat erbove
    (bundle-id `nl.vlaanderen.stitchify`, de .p8-sleutel). Maak een entitlement met id
    **`premium`**, koppel de producten eraan, en zet ze in het offering `default` (current).
    Zet onder App Store Server Notifications de URL die RevenueCat geeft in App Store Connect.
-3. **Firebase:** zet het project op het **Blaze**-abonnement (nodig voor Cloud Functions;
-   dit gebruik valt ruim in het gratis deel, zet wel een budgetmelding aan) en sla de
-   geheimen op:
-   ```sh
-   npx firebase-tools functions:secrets:set REVENUECAT_SECRET_KEY    # RevenueCat: API keys → Secret API key (v1)
-   npx firebase-tools functions:secrets:set REVENUECAT_WEBHOOK_AUTH  # zelf verzonnen lange willekeurige tekst
-   npx firebase-tools deploy --only functions
-   ```
-4. **Webhook:** RevenueCat → Integrations → Webhooks: URL van `revenuecatWebhook` (staat in de
-   uitvoer van de deploy, `https://europe-west1-stitchify-854f7.cloudfunctions.net/revenuecatWebhook`),
-   Authorization header = dezelfde tekst als `REVENUECAT_WEBHOOK_AUTH`.
+3. **Worker:** de twee RevenueCat-geheimen (zie hierboven, stap 4) en opnieuw `npx wrangler deploy`.
+4. **Webhook:** RevenueCat → Integrations → Webhooks: URL
+   `https://stitchify-api.<jouw-naam>.workers.dev/premium/webhook`, Authorization header =
+   dezelfde tekst als `REVENUECAT_WEBHOOK_AUTH`. Stuur een test-event: dat moet 200 geven.
 5. **App:** zet de publieke Apple-sleutel van RevenueCat (`appl_...`) in `.env.production`
    als `VITE_REVENUECAT_IOS_KEY=appl_...` en bouw de app opnieuw. Zonder sleutel zijn de
    koopknoppen uit.
@@ -127,20 +163,10 @@ contact mag (`contactOk`). Het e-mailadres zoek je zo nodig op via de uid onder
 Authentication. Verwijder een melding als de bug is opgelost, en uiterlijk na een jaar (dat
 staat in de privacyverklaring).
 
-**Per mail:** de Cloud Function `mailBugReport` (`functions/index.js`) mailt elke nieuwe
-melding naar vivian.vlaanderen@gmail.com, via Gmail. Mag de melder gemaild worden, dan gaat
-"Beantwoorden" direct naar hem of haar. Eenmalig instellen (Firebase moet op Blaze staan,
-zie hierboven):
-
-1. Zet tweestapsverificatie aan voor het Google-account, en maak een **app-wachtwoord** op
-   https://myaccount.google.com/apppasswords (naam bv. "Stitchify").
-2. Sla het op en deploy:
-   ```sh
-   npx firebase-tools functions:secrets:set GMAIL_APP_PASSWORD     # het app-wachtwoord, zonder spaties
-   npx firebase-tools deploy --only functions
-   ```
-
-Komt er geen mail, kijk dan in de Firebase-console bij Functions → Logs.
+**Per mail:** daarna vraagt de app de Worker om de melding naar vivian.vlaanderen@gmail.com
+te mailen (één keer; de Worker zet dan `mailed: true`). Mag de melder gemaild worden, dan gaat
+"Beantwoorden" direct naar hem of haar. Resend mailt gratis tot 100 per dag. Komt er geen
+mail, kijk dan met `npx wrangler tail` in de logs van de Worker.
 
 ### Meldingen afhandelen
 
@@ -182,4 +208,4 @@ kan:
   geüpload.
 
 Volledig dichtzetten (alleen uploads vanuit de app) kan pas met een eigen server
-(Firebase Cloud Functions, Blaze-abonnement), die uploads ondertekent.
+(bijvoorbeeld de Worker, zie "Server"), die uploads ondertekent.

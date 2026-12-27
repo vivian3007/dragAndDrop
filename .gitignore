@@ -19,3 +19,7 @@ dist
 
 # Cache van firebase deploy.
 .firebase/
+
+# Cloudflare Worker: lokale bestanden van wrangler en lokale geheimen.
+.wrangler/
+.dev.vars
