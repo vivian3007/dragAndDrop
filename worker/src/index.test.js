@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportPKCS8, generateKeyPair } from 'jose';
-import { handle, sameSecret } from './index.js';
+import { checkCloudinaryUsage, handle, sameSecret } from './index.js';
 
 // Nagebootste buitenwereld: RevenueCat, Google (token, Firestore, Auth) en Resend. Alle
 // documenten staan in `docs` (in REST-formaat), verzonden mails in `mails`.
 let docs;
 let mails;
 let subscriber;
+let cloudinaryUsage;
 
 const fields = (object) => Object.fromEntries(Object.entries(object).map(([k, v]) => [k,
     v instanceof Date ? { timestampValue: v.toISOString() }
@@ -18,6 +19,7 @@ function fakeFetch(url, init = {}) {
     const reply = (status, body) => Promise.resolve(new Response(JSON.stringify(body), { status }));
     if (u.host === 'oauth2.googleapis.com') return reply(200, { access_token: 'google-token', expires_in: 3600 });
     if (u.host === 'api.revenuecat.com') return reply(200, { subscriber });
+    if (u.host === 'api.cloudinary.com') return reply(200, cloudinaryUsage);
     if (u.host === 'api.resend.com') {
         mails.push(JSON.parse(init.body));
         return reply(200, { id: 'mail1' });
@@ -42,6 +44,9 @@ const env = () => ({
     REVENUECAT_WEBHOOK_AUTH: 'webhook-geheim',
     RESEND_API_KEY: 'resend-key',
     BUG_MAIL_TO: 'beheer@test.nl',
+    CLOUDINARY_CLOUD_NAME: 'demo',
+    CLOUDINARY_API_KEY: 'k',
+    CLOUDINARY_API_SECRET: 's',
     ALLOWED_ORIGINS: 'https://app.test,capacitor://localhost',
 });
 // Tokencontrole zelf staat in auth.test.js; hier: "Bearer <uid>" is ingelogd als <uid>.
@@ -141,5 +146,27 @@ describe('sameSecret', () => {
         expect(sameSecret('ab', 'abc')).toBe(false);
         expect(sameSecret(null, 'abc')).toBe(false);
         expect(sameSecret('', '')).toBe(false);
+    });
+});
+
+describe('checkCloudinaryUsage', () => {
+    it('mailt bij 75% één keer, en bij 90% opnieuw', async () => {
+        cloudinaryUsage = { plan: 'Free', credits: { usage: 10, limit: 25, used_percent: 40 } };
+        expect(await checkCloudinaryUsage(env())).toEqual({ percent: 40, notify: null });
+        expect(mails).toHaveLength(0);
+
+        cloudinaryUsage.credits.used_percent = 76;
+        expect((await checkCloudinaryUsage(env())).notify).toBe(75);
+        expect(mails).toHaveLength(1);
+        expect(mails[0].subject).toBe('Cloudinary: 76.0% van je tegoed gebruikt');
+        expect(mails[0].to).toEqual(['beheer@test.nl']);
+
+        expect((await checkCloudinaryUsage(env())).notify).toBeNull();
+        expect(mails).toHaveLength(1);
+
+        cloudinaryUsage.credits.used_percent = 92;
+        expect((await checkCloudinaryUsage(env())).notify).toBe(90);
+        expect(mails).toHaveLength(2);
+        expect(fetch.mock.calls.find(([url]) => String(url).includes('cloudinary'))[1].headers.Authorization).toBe(`Basic ${btoa('k:s')}`);
     });
 });

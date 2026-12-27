@@ -86,7 +86,10 @@ Wat de app niet zelf mag of kan, doet een **Cloudflare Worker** (`worker/`, grat
 
 - `POST /premium/sync`: na kopen of "Aankopen herstellen" in de iPhone-app;
 - `POST /premium/webhook`: RevenueCat meldt verlengingen, opzeggingen en terugbetalingen;
-- `POST /bug-report/notify`: mailt een nieuwe bugmelding (via **Resend**) naar de beheerder.
+- `POST /bug-report/notify`: mailt een nieuwe bugmelding (via **Resend**) naar de beheerder;
+- elke dag om 07:00 UTC (Cron Trigger): het verbruik bij **Cloudinary** controleren, met een mail
+  bij 75% en bij 90% van het maandtegoed (één keer per drempel; wat al gemeld is staat in
+  Firestore in `admin/cloudinaryUsage`).
 
 De app roept hem aan met het ID-token van Firebase (`src/api.ts`); de Worker schrijft in
 Firestore met een service-account, via de REST-API. Tests: `npm test` (`worker/src/*.test.js`).
@@ -108,18 +111,24 @@ Firestore met een service-account, via de REST-API. Tests: `npm test` (`worker/s
    ```
 3. **Resend:** maak een (gratis) account op resend.com **met vivian.vlaanderen@gmail.com**
    (zonder eigen domein mag Resend alleen naar het adres van je account mailen), maak onder
-   API Keys een sleutel met *Sending access*, en:
-   ```sh
-   npx wrangler secret put RESEND_API_KEY
+   API Keys een sleutel met *Sending access*. Kopieer hem en:
+   ```powershell
+   Get-Clipboard | npx wrangler secret put RESEND_API_KEY
    ```
-4. **RevenueCat** (zie hieronder, kan ook later):
+4. **Cloudinary** (voor de verbruikscontrole): Cloudinary → Settings → API Keys. Kopieer de
+   API Key en zet hem erin, daarna hetzelfde met het API Secret:
+   ```powershell
+   Get-Clipboard | npx wrangler secret put CLOUDINARY_API_KEY
+   Get-Clipboard | npx wrangler secret put CLOUDINARY_API_SECRET
+   ```
+5. **RevenueCat** (zie hieronder, kan ook later):
    ```sh
    npx wrangler secret put REVENUECAT_SECRET_KEY     # RevenueCat: API keys → Secret API key (v1)
    npx wrangler secret put REVENUECAT_WEBHOOK_AUTH   # zelf verzonnen lange willekeurige tekst
    ```
-5. **Deployen:** `npx wrangler deploy`. Het adres staat in de uitvoer
+6. **Deployen:** `npx wrangler deploy`. Het adres staat in de uitvoer
    (`https://stitchify-api.<jouw-naam>.workers.dev`).
-6. **App:** zet dat adres in `.env.production` als `VITE_API_URL=https://stitchify-api....workers.dev`,
+7. **App:** zet dat adres in `.env.production` als `VITE_API_URL=https://stitchify-api....workers.dev`,
    en daarna `npm run deploy:web` (en de iPhone-app opnieuw bouwen). Zonder adres werken
    bugmeldingen wel, maar komt er geen mail en wordt premium alleen via de webhook bijgewerkt.
 
@@ -143,7 +152,7 @@ aankoop gaat erboven.
    (bundle-id `nl.vlaanderen.stitchify`, de .p8-sleutel). Maak een entitlement met id
    **`premium`**, koppel de producten eraan, en zet ze in het offering `default` (current).
    Zet onder App Store Server Notifications de URL die RevenueCat geeft in App Store Connect.
-3. **Worker:** de twee RevenueCat-geheimen (zie hierboven, stap 4) en opnieuw `npx wrangler deploy`.
+3. **Worker:** de twee RevenueCat-geheimen (zie hierboven, stap 5) en opnieuw `npx wrangler deploy`.
 4. **Webhook:** RevenueCat → Integrations → Webhooks: URL
    `https://stitchify-api.<jouw-naam>.workers.dev/premium/webhook`, Authorization header =
    dezelfde tekst als `REVENUECAT_WEBHOOK_AUTH`. Stuur een test-event: dat moet 200 geven.

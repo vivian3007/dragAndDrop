@@ -2,6 +2,7 @@
 //  POST /premium/sync        na kopen of herstellen in de iPhone-app: premium-status bijwerken
 //  POST /premium/webhook     RevenueCat meldt verlengingen, opzeggingen, terugbetalingen
 //  POST /bug-report/notify   na een bugmelding (staat al in Firestore): mail aan de beheerder
+//  elke dag (cron)           verbruik bij Cloudinary controleren: mail bij 75% en 90%
 //
 // premium: wie premium is, staat in entitlements/{uid}; dat kan de app zelf niet schrijven
 // (firestore.rules), alleen de Worker, met het service-account. Hij vraagt bij RevenueCat zelf op
@@ -10,6 +11,7 @@
 // Instellen en deployen: zie README, "Server (Cloudflare Worker)".
 import { verifiedUid } from './auth.js';
 import { bugReportMail } from './bugMail.js';
+import { nextNotification, usageMail, usedPercent } from './cloudinaryUsage.js';
 import { getDocument, lookupEmail, setDocument } from './google.js';
 import { isFirebaseUid, nextEntitlement, premiumFromSubscriber, uidsFromEvent } from './premium.js';
 
@@ -135,6 +137,25 @@ async function bugReportNotify(request, env, uid) {
     }
 }
 
+// --- Verbruik bij Cloudinary (dagelijks) -------------------------------------------------
+
+// Wat al gemeld is, staat in admin/cloudinaryUsage (firestore.rules: niemand anders kan erbij).
+export async function checkCloudinaryUsage(env) {
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/usage`, {
+        headers: { Authorization: `Basic ${btoa(`${env.CLOUDINARY_API_KEY}:${env.CLOUDINARY_API_SECRET}`)}` },
+    });
+    if (!response.ok) throw new Error(`Cloudinary gaf ${response.status}: ${await response.text()}`);
+    const usage = await response.json();
+    const percent = usedPercent(usage);
+
+    const state = await getDocument(env, 'admin/cloudinaryUsage');
+    const { notify, notified } = nextNotification(percent, Array.isArray(state?.notified) ? state.notified : []);
+    if (notify !== null) await sendMail(env, usageMail(percent, notify, usage, env.CLOUDINARY_CLOUD_NAME));
+    await setDocument(env, 'admin/cloudinaryUsage', { notified, percent, checkedAt: new Date() });
+    console.log('Cloudinary-verbruik', percent, notify === null ? 'geen mail' : `mail bij ${notify}%`);
+    return { percent, notify };
+}
+
 // --- Router ------------------------------------------------------------------------------
 
 export async function handle(request, env, { verify = verifiedUid } = {}) {
@@ -153,4 +174,9 @@ export async function handle(request, env, { verify = verifiedUid } = {}) {
     return route(request, env, uid);
 }
 
-export default { fetch: handle };
+export default {
+    fetch: handle,
+    scheduled(event, env, ctx) {
+        ctx.waitUntil(checkCloudinaryUsage(env).catch((error) => console.error('Cloudinary-controle mislukt', String(error))));
+    },
+};
